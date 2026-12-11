@@ -1,0 +1,9 @@
+build/
+dist/
+DerivedData/
+*.ipa
+*.xcuserstate
+xcuserdata/
+.DS_Store
+*.moved-aside
+ScreenshotSweeper/ScreenshotSweeper.xcodeproj/project.xcworkspace/xcuserdata/

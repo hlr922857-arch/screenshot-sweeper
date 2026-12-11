@@ -1,0 +1,37 @@
+name: build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  compile:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 安装 xcodegen
+        run: brew install xcodegen
+
+      - name: 生成工程
+        run: cd ScreenshotSweeper && xcodegen generate
+
+      - name: 编译（模拟器/未签名）
+        run: |
+          cd ScreenshotSweeper
+          xcodebuild -project ScreenshotSweeper.xcodeproj \
+            -scheme ScreenshotSweeper \
+            -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' \
+            CODE_SIGNING_ALLOWED=NO \
+            build
+
+      - name: 打包未签名 ipa
+        run: ./scripts/package-ipa.sh
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ScreenshotSweeper-unsigned-ipa
+          path: dist/ScreenshotSweeper.ipa

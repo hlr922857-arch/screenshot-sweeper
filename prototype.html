@@ -1,0 +1,582 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>截图管家 — 交互原型</title>
+<style>
+* { margin:0; padding:0; box-sizing:border-box; -webkit-font-smoothing:antialiased; }
+:root{
+  --blue:#007AFF; --red:#FF3B30; --green:#34C759; --orange:#FF9500;
+  --bg:#F2F2F7; --card:#fff; --sep:rgba(60,60,67,.12);
+  --label:#000; --label2:rgba(60,60,67,.62); --label3:rgba(60,60,67,.32);
+  --font:-apple-system,"SF Pro Text","PingFang SC","Helvetica Neue",Arial,sans-serif;
+}
+body{
+  font-family:var(--font); background:#E8E8EB; color:#111; min-height:100vh;
+  display:flex; align-items:center; justify-content:center; gap:60px; padding:40px 32px;
+}
+/* ---------- 左侧说明 ---------- */
+.side{ width:300px; flex-shrink:0; }
+.side .tag{
+  display:inline-block; font-size:11px; letter-spacing:.08em; color:#6b6b70;
+  border:1px solid rgba(60,60,67,.2); border-radius:100px; padding:4px 10px; margin-bottom:18px;
+}
+.side h1{ font-size:30px; font-weight:600; letter-spacing:-.02em; }
+.side .sub{ font-size:14px; color:#6b6b70; margin-top:8px; line-height:1.6; }
+.side hr{ border:0; border-top:1px solid rgba(60,60,67,.14); margin:26px 0; }
+.side ol{ list-style:none; counter-reset:s; }
+.side ol li{
+  counter-increment:s; position:relative; padding-left:30px; padding:9px 0 9px 30px;
+  font-size:13px; color:#3a3a3d; cursor:pointer; border-radius:8px; transition:background .15s;
+}
+.side ol li::before{
+  content:counter(s); position:absolute; left:0; top:9px; width:20px; height:20px;
+  border-radius:50%; background:rgba(60,60,67,.1); color:#5a5a5e;
+  font-size:11px; display:flex; align-items:center; justify-content:center;
+}
+.side ol li:hover{ background:rgba(60,60,67,.05); }
+.side ol li.on{ color:#000; font-weight:500; }
+.side ol li.on::before{ background:#007AFF; color:#fff; }
+.side .note{ font-size:12px; color:#85858a; line-height:1.7; }
+.side .note b{ color:#4a4a4e; font-weight:500; }
+
+/* ---------- 手机 ---------- */
+.phone{
+  width:404px; height:858px; background:#0b0b0d; border-radius:60px; padding:11px;
+  box-shadow:0 2px 6px rgba(0,0,0,.10), 0 30px 70px -20px rgba(0,0,0,.35), inset 0 0 0 1.5px #3a3a3e;
+  flex-shrink:0; position:relative;
+}
+.screen{
+  width:100%; height:100%; background:var(--bg); border-radius:50px;
+  overflow:hidden; position:relative; display:flex; flex-direction:column;
+}
+.island{
+  position:absolute; top:11px; left:50%; transform:translateX(-50%);
+  width:104px; height:29px; background:#0b0b0d; border-radius:100px; z-index:60;
+}
+.status{
+  height:54px; flex-shrink:0; display:flex; align-items:flex-end; justify-content:space-between;
+  padding:0 28px 6px; font-size:14px; font-weight:600; position:relative; z-index:50;
+}
+.status .icons{ display:flex; gap:5px; align-items:center; }
+
+/* 屏幕切换 */
+.scr{ position:absolute; inset:0; display:none; flex-direction:column; padding-top:54px; }
+.scr.on{ display:flex; }
+
+.nav{
+  height:46px; flex-shrink:0; display:flex; align-items:center; justify-content:space-between;
+  padding:0 16px; font-size:17px; font-weight:600;
+}
+.nav .btn{
+  font-size:15px; font-weight:400; color:var(--blue); background:none; border:0;
+  font-family:inherit; cursor:pointer; padding:6px 0;
+}
+.nav .spacer{ width:36px; }
+
+.scroller{ flex:1; overflow-y:auto; padding:0 16px 20px; }
+.scroller::-webkit-scrollbar{ display:none; }
+
+/* 首页 hero */
+.hero{
+  background:var(--card); border-radius:20px; padding:22px 20px 18px; margin-bottom:14px;
+}
+.hero .num{ font-size:44px; font-weight:600; letter-spacing:-.03em; line-height:1; }
+.hero .num small{ font-size:15px; font-weight:400; color:var(--label2); margin-left:6px; letter-spacing:0; }
+.hero .cap{ font-size:13px; color:var(--label2); margin-top:8px; }
+.bar{ height:6px; border-radius:3px; background:rgba(60,60,67,.1); margin:16px 0 10px; overflow:hidden; }
+.bar i{ display:block; height:100%; border-radius:3px; background:var(--red); }
+.hero .foot{ font-size:13px; color:var(--label2); }
+.hero .foot b{ color:var(--red); font-weight:600; }
+
+/* 分组卡片 */
+.group{ background:var(--card); border-radius:16px; overflow:hidden; margin-bottom:14px; }
+.row{
+  display:flex; align-items:center; gap:12px; padding:14px 16px; cursor:pointer;
+  border-bottom:1px solid var(--sep); transition:background .12s;
+}
+.row:last-child{ border-bottom:0; }
+.row:hover{ background:rgba(60,60,67,.04); }
+.dot{ width:9px; height:9px; border-radius:50%; flex-shrink:0; }
+.row .info{ flex:1; min-width:0; }
+.row .info .t{ font-size:15px; }
+.row .info .d{ font-size:12px; color:var(--label2); margin-top:2px; }
+.row .n{ font-size:15px; color:var(--label2); font-variant-numeric:tabular-nums; }
+.row .arw{ width:7px; height:7px; border-right:1.6px solid var(--label3); border-top:1.6px solid var(--label3); transform:rotate(45deg); margin-left:4px; }
+
+.hint{ font-size:12px; color:var(--label2); line-height:1.7; padding:0 6px 8px; }
+.hint b{ font-weight:500; color:#3a3a3d; }
+
+.cta-bar{ flex-shrink:0; padding:12px 16px 30px; background:rgba(242,242,247,.94); backdrop-filter:blur(12px); }
+.cta{
+  width:100%; height:52px; border:0; border-radius:14px; background:var(--blue); color:#fff;
+  font-family:inherit; font-size:17px; font-weight:600; cursor:pointer; letter-spacing:-.01em;
+}
+.cta:active{ opacity:.85; }
+.cta.danger{ background:var(--red); }
+
+/* 复核页 */
+.deck-wrap{ flex:1; position:relative; display:flex; align-items:center; justify-content:center; }
+.deck{ position:relative; width:320px; height:472px; }
+.tcard{
+  position:absolute; inset:0; background:#fff; border-radius:22px; overflow:hidden;
+  box-shadow:0 1px 3px rgba(0,0,0,.1), 0 12px 34px -12px rgba(0,0,0,.28);
+  display:flex; flex-direction:column; touch-action:none; will-change:transform;
+  transition:transform .28s cubic-bezier(.2,.8,.3,1), opacity .28s;
+}
+.tcard.drag{ transition:none; }
+.tcard.gone{ pointer-events:none; }
+.tag-row{ padding:12px 14px 0; }
+.verdict{
+  display:inline-flex; align-items:center; gap:6px; font-size:12px; font-weight:500;
+  padding:5px 10px; border-radius:100px;
+}
+.verdict.d{ background:rgba(255,59,48,.1); color:#d32b20; }
+.verdict.k{ background:rgba(52,199,89,.12); color:#1e7f3c; }
+.verdict.q{ background:rgba(255,149,0,.12); color:#a56100; }
+.verdict span{ font-weight:400; opacity:.8; }
+.shotbox{ flex:1; margin:12px 14px 14px; border-radius:14px; overflow:hidden; background:#f7f7f9; border:1px solid rgba(60,60,67,.08); }
+
+/* 模拟截图内容 */
+.shot{ height:100%; display:flex; flex-direction:column; font-size:12px; }
+.shot .top{ padding:8px 10px; font-size:11px; color:#8a8a8e; border-bottom:1px solid rgba(60,60,67,.08); display:flex; justify-content:space-between; }
+.chat{ background:#ededed; padding-bottom:10px; }
+.chat .body{ flex:1; padding:10px; display:flex; flex-direction:column; gap:8px; }
+.bub{ max-width:78%; padding:8px 10px; border-radius:6px; font-size:12px; line-height:1.45; }
+.bub.l{ background:#fff; align-self:flex-start; }
+.bub.r{ background:#95ec69; align-self:flex-end; }
+.sms{ background:#fff; }
+.sms .body{ flex:1; padding:12px 12px; font-size:11.5px; line-height:1.65; color:#111; }
+.pay{ background:linear-gradient(160deg,#1677ff,#0f5fd6); color:#fff; }
+.pay .p-body{ flex:1; padding:16px 14px; }
+.pay .amt{ font-size:26px; font-weight:600; letter-spacing:-.02em; }
+.pay .k{ font-size:10.5px; opacity:.72; margin-top:14px; }
+.pay .v{ font-size:11.5px; margin-top:2px; }
+.article{ background:#fff; }
+.article .body{ flex:1; padding:14px 12px; display:flex; flex-direction:column; gap:7px; }
+.article .h{ font-size:13.5px; font-weight:600; line-height:1.4; }
+.article .m{ font-size:10px; color:#9a9a9e; margin-bottom:4px; }
+.ln{ height:7px; border-radius:3px; background:#ececf0; }
+.video{ background:#0d0d0f; color:#fff; align-items:center; justify-content:center; }
+.play{ width:40px; height:40px; border-radius:50%; border:2px solid rgba(255,255,255,.85); display:flex; align-items:center; justify-content:center; }
+.play::after{ content:''; border-left:11px solid rgba(255,255,255,.92); border-top:7px solid transparent; border-bottom:7px solid transparent; margin-left:4px; }
+.qr{ background:#fff; align-items:center; justify-content:center; gap:8px; }
+.qr .cap2{ font-size:10.5px; color:#8a8a8e; }
+
+/* 复核底部操作 */
+.act-bar{ flex-shrink:0; padding:10px 0 28px; display:flex; align-items:center; justify-content:center; gap:38px; }
+.act{
+  width:60px; height:60px; border-radius:50%; border:0; background:#fff; cursor:pointer;
+  box-shadow:0 1px 3px rgba(0,0,0,.12), 0 8px 22px -10px rgba(0,0,0,.3);
+  display:flex; align-items:center; justify-content:center;
+}
+.act:active{ transform:scale(.94); }
+.act svg{ width:24px; height:24px; }
+.act.del svg{ stroke:var(--red); }
+.act.keep svg{ stroke:var(--green); }
+.progress{ font-size:13px; color:var(--label2); text-align:center; padding-bottom:2px; font-variant-numeric:tabular-nums; }
+.progress b{ color:#000; font-weight:600; }
+
+/* 系统弹窗 */
+.mask{
+  position:absolute; inset:0; background:rgba(0,0,0,.34); z-index:70;
+  display:none; align-items:center; justify-content:center; padding:0 40px;
+  backdrop-filter:blur(2px);
+}
+.mask.on{ display:flex; animation:fade .18s ease; }
+@keyframes fade{ from{opacity:0} to{opacity:1} }
+.alert{
+  width:100%; max-width:274px; background:rgba(250,250,250,.92); backdrop-filter:blur(24px);
+  border-radius:14px; overflow:hidden; text-align:center; animation:pop .2s cubic-bezier(.2,.9,.3,1.1);
+}
+@keyframes pop{ from{transform:scale(.9);opacity:.4} to{transform:scale(1);opacity:1} }
+.alert .txt{ padding:18px 16px 15px; }
+.alert h3{ font-size:17px; font-weight:600; margin-bottom:5px; }
+.alert p{ font-size:13px; line-height:1.4; color:#3a3a3d; }
+.alert .acts{ display:flex; border-top:1px solid rgba(60,60,67,.22); }
+.alert .acts button{
+  flex:1; height:44px; border:0; background:none; font-family:inherit; font-size:17px;
+  color:var(--blue); cursor:pointer;
+}
+.alert .acts button+button{ border-left:1px solid rgba(60,60,67,.22); }
+.alert .acts button.rd{ color:var(--red); font-weight:600; }
+
+/* 完成页 */
+.done{ flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; padding:0 32px 60px; }
+.ring{
+  width:96px; height:96px; border-radius:50%; background:rgba(52,199,89,.12);
+  display:flex; align-items:center; justify-content:center; margin-bottom:26px;
+  animation:pop .36s cubic-bezier(.2,.9,.3,1.2);
+}
+.ring svg{ width:46px; height:46px; stroke:var(--green); }
+.done h2{ font-size:22px; font-weight:600; letter-spacing:-.02em; }
+.done .big{ font-size:56px; font-weight:600; letter-spacing:-.04em; margin:18px 0 4px; line-height:1; }
+.done .big small{ font-size:17px; font-weight:400; color:var(--label2); margin-left:4px; }
+.done .meta{ font-size:13px; color:var(--label2); }
+.done .tip{ font-size:12px; color:var(--label3); margin-top:26px; text-align:center; line-height:1.6; }
+
+/* 设置页 */
+.sec-title{ font-size:13px; color:var(--label2); padding:18px 16px 7px; }
+.set-group{ background:#fff; border-radius:16px; overflow:hidden; margin:0 16px; }
+.set-row{ display:flex; align-items:center; padding:14px 16px; border-bottom:1px solid var(--sep); gap:10px; }
+.set-row:last-child{ border-bottom:0; }
+.set-row .t{ flex:1; font-size:15px; }
+.set-row .v{ font-size:14px; color:var(--label2); }
+.set-row .k{ font-size:13px; color:var(--blue); }
+.sw{ width:51px; height:31px; border-radius:100px; background:var(--green); position:relative; flex-shrink:0; }
+.sw::after{ content:''; position:absolute; width:27px; height:27px; border-radius:50%; background:#fff; top:2px; right:2px; box-shadow:0 1px 2px rgba(0,0,0,.15); }
+.steps-box{ margin:10px 16px 0; background:#fff; border-radius:16px; padding:16px; }
+.steps-box .st{ display:flex; gap:10px; padding:9px 0; font-size:13px; line-height:1.55; color:#3a3a3d; }
+.steps-box .st i{
+  font-style:normal; width:18px; height:18px; border-radius:50%; background:rgba(0,122,255,.1);
+  color:var(--blue); font-size:11px; display:flex; align-items:center; justify-content:center;
+  flex-shrink:0; margin-top:1px; font-weight:600;
+}
+.steps-box .st b{ font-weight:600; }
+.home-ind{ position:absolute; bottom:8px; left:50%; transform:translateX(-50%); width:134px; height:5px; border-radius:3px; background:rgba(0,0,0,.28); z-index:55; }
+
+@media (max-width: 900px){
+  body{ padding:20px 12px; }
+  .side{ display:none; }
+  .phone{ transform:scale(.86); transform-origin:top center; margin-bottom:-120px; }
+}
+@media (max-width: 440px){
+  .phone{ transform:scale(.72); transform-origin:top center; margin-bottom:-236px; }
+}
+</style>
+</head>
+<body>
+
+<aside class="side">
+  <div class="tag">可交互原型 · v0.1</div>
+  <h1>截图管家</h1>
+  <p class="sub">把相册里的截图变成 0 负担。<br>每天 30 秒，一次确认。</p>
+  <hr>
+  <ol>
+    <li class="on" data-go="s1">首页 — 扫描结果概览</li>
+    <li data-go="s2">复核 — 滑卡判断</li>
+    <li data-go="s3">系统确认 — 一次弹窗删 241 张</li>
+    <li data-go="s4">完成 — 释放空间</li>
+    <li data-go="s5">设置 — 快捷指令自动化</li>
+  </ol>
+  <hr>
+  <p class="note">验证脚本：给 10 个人用这个原型，只问三个问题——<b>会不会点第一下？会不会滑完？会不会真的按删除？</b>三个人答"会"，再写代码。</p>
+</aside>
+
+<div class="phone">
+  <div class="island"></div>
+  <div class="screen">
+    <div class="status">
+      <span>9:41</span>
+      <span class="icons">
+        <svg width="17" height="11" viewBox="0 0 17 11" fill="#000"><rect x="0" y="7" width="3" height="4" rx="1"/><rect x="4.5" y="5" width="3" height="6" rx="1"/><rect x="9" y="2.5" width="3" height="8.5" rx="1"/><rect x="13.5" y="0" width="3" height="11" rx="1"/></svg>
+        <svg width="16" height="11" viewBox="0 0 16 11" fill="#000"><path d="M8 10.2 1 4.6a10.4 10.4 0 0 1 14 0L8 10.2Z" opacity=".92"/></svg>
+        <svg width="25" height="12" viewBox="0 0 25 12" fill="none"><rect x=".5" y=".5" width="21" height="11" rx="3.2" stroke="#000" opacity=".35"/><rect x="2" y="2" width="17" height="8" rx="2" fill="#000"/><path d="M23 4.2v3.6c1.1-.3 1.6-1 1.6-1.8s-.5-1.5-1.6-1.8Z" fill="#000" opacity=".4"/></svg>
+      </span>
+    </div>
+
+    <!-- S1 首页 -->
+    <div class="scr on" id="s1">
+      <div class="nav">
+        <div class="spacer"></div>
+        <span>截图管家</span>
+        <button class="btn" onclick="go('s5')">设置</button>
+      </div>
+      <div class="scroller">
+        <div class="hero">
+          <div class="num">386<small>张截图</small></div>
+          <div class="cap">占用 1.86 GB · 最近一次扫描 2 分钟前</div>
+          <div class="bar"><i id="heroBar" style="width:62%"></i></div>
+          <div class="foot">其中 <b>241 张</b> 可以清理，清完省 1.24 GB</div>
+        </div>
+
+        <div class="group">
+          <div class="row" onclick="startReview('d')">
+            <span class="dot" style="background:#FF3B30"></span>
+            <div class="info"><div class="t">建议删除</div><div class="d">重复截图 128 · 已失效 79 · 相册已有原图 34</div></div>
+            <span class="n">241</span><span class="arw"></span>
+          </div>
+          <div class="row" onclick="startReview('q')">
+            <span class="dot" style="background:#FF9500"></span>
+            <div class="info"><div class="t">待确认</div><div class="d">内容说不准，交给你看一眼</div></div>
+            <span class="n">62</span><span class="arw"></span>
+          </div>
+          <div class="row">
+            <span class="dot" style="background:#34C759"></span>
+            <div class="info"><div class="t">建议保留</div><div class="d">含金额、订单号、取件凭证</div></div>
+            <span class="n">83</span><span class="arw"></span>
+          </div>
+        </div>
+
+        <div class="hint">识别全部在本机完成，App 无网络权限。截图里的聊天、验证码、余额不会离开这台手机。</div>
+      </div>
+      <div class="cta-bar">
+        <button class="cta" onclick="startReview('d')">开始 30 秒清理</button>
+      </div>
+    </div>
+
+    <!-- S2 复核 -->
+    <div class="scr" id="s2">
+      <div class="nav">
+        <button class="btn" onclick="go('s1')">返回</button>
+        <span id="navTitle">建议删除</span>
+        <button class="btn" onclick="askDelete()">删除</button>
+      </div>
+      <div class="progress">已处理 <b id="doneN">0</b> / <span id="totalN">241</span></div>
+      <div class="deck-wrap">
+        <div class="deck" id="deck"></div>
+      </div>
+      <div class="act-bar">
+        <button class="act del" onclick="decide('del')" aria-label="删除">
+          <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+        </button>
+        <button class="act keep" onclick="decide('keep')" aria-label="保留">
+          <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12.5l5.5 5.5L20 6.5"/></svg>
+        </button>
+      </div>
+    </div>
+
+    <!-- S3 系统确认 -->
+    <div class="mask" id="mask">
+      <div class="alert">
+        <div class="txt">
+          <h3>删除 241 张照片？</h3>
+          <p>「截图管家」请求删除 241 张截图。此操作无法撤销，删除的项目可在「最近删除」中恢复 30 天。</p>
+        </div>
+        <div class="acts">
+          <button onclick="closeAlert()">取消</button>
+          <button class="rd" onclick="confirmDelete()">删除</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- S4 完成 -->
+    <div class="scr" id="s4">
+      <div class="done">
+        <div class="ring">
+          <svg viewBox="0 0 24 24" fill="none" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12.5l5.5 5.5L20 6.5"/></svg>
+        </div>
+        <h2>清理完成</h2>
+        <div class="big"><span id="freedNum">0</span><small>张</small></div>
+        <div class="meta">释放 1.24 GB · 用时 38 秒</div>
+        <div class="tip">下次打开会自动扫描新截图。<br>相册「最近删除」保留 30 天，随时可恢复。</div>
+      </div>
+      <div class="cta-bar">
+        <button class="cta" onclick="go('s1')">完成</button>
+      </div>
+    </div>
+
+    <!-- S5 设置 -->
+    <div class="scr" id="s5">
+      <div class="nav">
+        <button class="btn" onclick="go('s1')">返回</button>
+        <span>设置</span>
+        <div class="spacer"></div>
+      </div>
+      <div class="scroller">
+        <div class="sec-title">自动化</div>
+        <div class="set-group">
+          <div class="set-row"><span class="t">每日自动扫描</span><span class="v">08:00</span></div>
+          <div class="set-row"><span class="t">自动通过邮件通知</span><div class="sw"></div></div>
+        </div>
+        <div class="steps-box">
+          <div class="st"><i>1</i><span>打开「快捷指令」→ 自动化 → 新建个人自动化</span></div>
+          <div class="st"><i>2</i><span>触发条件选 <b>时间</b>，每天 08:00，关闭「运行前询问」</span></div>
+          <div class="st"><i>3</i><span>添加动作 <b>查找照片</b>：媒体类型 = 截屏，排序按创建日期</span></div>
+          <div class="st"><i>4</i><span>添加 <b>删除照片</b>，或在「截图管家」里点一下批量删</span></div>
+        </div>
+
+        <div class="sec-title">识别规则</div>
+        <div class="set-group">
+          <div class="set-row"><span class="t">重复截图去重</span><div class="sw"></div></div>
+          <div class="set-row"><span class="t">过期取件码 / 验证码</span><div class="sw"></div></div>
+          <div class="set-row"><span class="t">相册已有原图</span><div class="sw"></div></div>
+          <div class="set-row"><span class="t">白名单关键词</span><span class="k">凭证、回执、单号 ›</span></div>
+        </div>
+
+        <div class="sec-title">隐私</div>
+        <div class="set-group">
+          <div class="set-row"><span class="t">网络访问</span><span class="v">已禁用</span></div>
+          <div class="set-row"><span class="t">照片读取范围</span><span class="v">仅截图相簿</span></div>
+        </div>
+
+        <div class="hint" style="margin-top:16px">删除照片必须由系统弹窗确认一次，这是 iOS 的硬限制。所以这里卖的不是"无人值守"，是"你不用再一张张翻"。</div>
+      </div>
+    </div>
+
+    <div class="home-ind"></div>
+  </div>
+</div>
+
+<script>
+/* ---------------- 数据 ---------------- */
+const SHOTS = [
+  { kind:'chat', v:'d', label:'重复截图', why:'与 11-03 的那张 92% 相似',
+    html:`<div class="shot chat"><div class="top"><span>微信</span><span>16:42</span></div>
+      <div class="body">
+        <div class="bub l">明天几点到？</div>
+        <div class="bub r">大概八点半</div>
+        <div class="bub l">那我在 A 口等你</div>
+        <div class="bub r">好，到了给你打电话</div>
+        <div class="bub l">路上注意安全</div>
+      </div></div>` },
+  { kind:'sms', v:'d', label:'已失效', why:'取件码 · 12-05 已过期 6 天',
+    html:`<div class="shot sms"><div class="top"><span>10690329</span><span>12月5日 09:12</span></div>
+      <div class="body">【菜鸟驿站】您的包裹已到 6 栋 2 单元快递柜，取件码 6-3-2019，请于 24 小时内取件，超时将退回。</div></div>` },
+  { kind:'pay', v:'k', label:'建议保留', why:'含金额与订单号，通常是凭证',
+    html:`<div class="shot pay"><div class="top" style="color:rgba(255,255,255,.7);border-color:rgba(255,255,255,.18)"><span>账单详情</span><span>12-05</span></div>
+      <div class="p-body"><div class="amt">¥ 3,280.00</div>
+        <div class="k">收款方</div><div class="v">深圳市某某科技有限公司</div>
+        <div class="k">订单号</div><div class="v">2026120588990012</div>
+        <div class="k">支付方式</div><div class="v">余额宝</div>
+      </div></div>` },
+  { kind:'article', v:'q', label:'待确认', why:'长截图，信息密度高',
+    html:`<div class="shot article"><div class="top"><span>少数派</span><span>11:08</span></div>
+      <div class="body"><div class="h">为什么我们存了上千张截图，却再也没看过第二眼</div>
+      <div class="m">少数派 · 12 分钟阅读</div>
+      <div class="ln" style="width:100%"></div><div class="ln" style="width:96%"></div><div class="ln" style="width:99%"></div>
+      <div class="ln" style="width:88%"></div><div class="ln" style="width:100%"></div><div class="ln" style="width:92%"></div>
+      <div class="ln" style="width:97%"></div><div class="ln" style="width:70%"></div>
+      <div class="ln" style="width:99%"></div><div class="ln" style="width:84%"></div></div></div>` },
+  { kind:'video', v:'d', label:'重复截图', why:'同一视频截了 4 次，保留最早一张',
+    html:`<div class="shot video"><div class="play"></div></div>` },
+  { kind:'qr', v:'d', label:'已失效', why:'一次性收款码 · 已使用',
+    html:`<div class="shot qr"><div id="qr0"></div><div class="cap2">扫码付款 · 有效期 5 分钟</div></div>` }
+];
+
+let queue = [];
+let idx = 0;
+let kept = 0;
+let deleted = 0;
+let mode = 'd';
+
+/* 生成二维码图案 */
+function qrMarkup(){
+  let seed = 7, cells = '';
+  const rnd = () => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff; };
+  for (let y = 0; y < 11; y++) for (let x = 0; x < 11; x++){
+    if (rnd() > 0.5) cells += `<rect x="${x*7}" y="${y*7}" width="6" height="6" fill="#111"/>`;
+  }
+  const corner = (cx, cy) => `<rect x="${cx}" y="${cy}" width="21" height="21" fill="#fff"/><rect x="${cx}" y="${cy}" width="21" height="21" fill="none" stroke="#111" stroke-width="3"/><rect x="${cx+7}" y="${cy+7}" width="7" height="7" fill="#111"/>`;
+  return `<svg viewBox="0 0 77 77" width="104" height="104">${cells}${corner(0,0)}${corner(56,0)}${corner(0,56)}</svg>`;
+}
+
+/* ---------------- 屏幕切换 ---------------- */
+function go(id){
+  document.querySelectorAll('.scr').forEach(el => el.classList.toggle('on', el.id === id));
+  document.querySelectorAll('.side li').forEach(li => li.classList.toggle('on', li.dataset.go === id));
+}
+
+function startReview(m){
+  mode = m;
+  queue = SHOTS.slice();
+  idx = 0; kept = 0; deleted = 0;
+  document.getElementById('navTitle').textContent = m === 'q' ? '待确认' : '建议删除';
+  document.getElementById('totalN').textContent = queue.length;
+  renderDeck();
+  updateProgress();
+  go('s2');
+}
+
+function updateProgress(){
+  document.getElementById('doneN').textContent = idx;
+}
+
+/* ---------------- 卡片渲染 ---------------- */
+function renderDeck(){
+  const deck = document.getElementById('deck');
+  deck.innerHTML = '';
+  const stack = queue.slice(idx, idx + 3);
+  stack.forEach((s, i) => {
+    const el = document.createElement('div');
+    el.className = 'tcard';
+    const cls = s.v === 'd' ? 'd' : s.v === 'k' ? 'k' : 'q';
+    el.innerHTML = `
+      <div class="tag-row">
+        <span class="verdict ${cls}">${s.label}<span>${s.why}</span></span>
+      </div>
+      <div class="shotbox">${s.html}</div>`;
+    el.style.transform = `translateY(${i*10}px) scale(${1 - i*0.035})`;
+    el.style.opacity = i === 0 ? 1 : 1 - i*0.18;
+    el.style.zIndex = 10 - i;
+    if (i === 0) attachDrag(el);
+    deck.appendChild(el);
+  });
+  const qr = deck.querySelector('#qr0');
+  if (qr) qr.innerHTML = qrMarkup();
+}
+
+/* ---------------- 拖拽 ---------------- */
+function attachDrag(el){
+  let sx = 0, sy = 0, dx = 0, dy = 0, down = false;
+  el.addEventListener('pointerdown', e => {
+    down = true; sx = e.clientX; sy = e.clientY;
+    el.classList.add('drag');
+    el.setPointerCapture(e.pointerId);
+  });
+  el.addEventListener('pointermove', e => {
+    if (!down) return;
+    dx = e.clientX - sx; dy = e.clientY - sy;
+    el.style.transform = `translate(${dx}px, ${dy * 0.4}px) rotate(${dx / 18}deg)`;
+  });
+  const end = () => {
+    if (!down) return;
+    down = false;
+    el.classList.remove('drag');
+    if (Math.abs(dx) > 92){ decide(dx > 0 ? 'keep' : 'del'); }
+    else { el.style.transform = el.style.transform.replace(/translate\([^)]*\) rotate\([^)]*\)/, 'translateY(0px) scale(1)'); }
+    dx = 0; dy = 0;
+  };
+  el.addEventListener('pointerup', end);
+  el.addEventListener('pointercancel', end);
+}
+
+/* ---------------- 决策 ---------------- */
+function decide(dir){
+  const deck = document.getElementById('deck');
+  const top = deck.firstElementChild;
+  if (!top) return;
+  if (dir === 'del') deleted++; else kept++;
+  top.classList.add('gone');
+  top.style.transform = `translate(${dir === 'del' ? -520 : 520}px, -40px) rotate(${dir === 'del' ? -28 : 28}deg)`;
+  top.style.opacity = 0;
+  idx++;
+  updateProgress();
+  setTimeout(() => {
+    if (idx >= queue.length){ askDelete(); }
+    else renderDeck();
+  }, 240);
+}
+
+/* ---------------- 系统弹窗 ---------------- */
+function askDelete(){
+  document.getElementById('mask').classList.add('on');
+}
+function closeAlert(){
+  document.getElementById('mask').classList.remove('on');
+}
+function confirmDelete(){
+  closeAlert();
+  const n = mode === 'q' ? 62 : 241;
+  const el = document.getElementById('freedNum');
+  el.textContent = '0';
+  go('s4');
+  let v = 0;
+  const tk = setInterval(() => {
+    v += Math.ceil(n / 18);
+    if (v >= n){ v = n; clearInterval(tk); }
+    el.textContent = v;
+  }, 26);
+  document.getElementById('heroBar').style.width = '8%';
+  document.querySelector('.hero .foot').innerHTML = '已清空，<b>0 张</b> 待处理';
+  document.querySelector('.hero .num').innerHTML = '145<small>张截图</small>';
+  document.querySelector('.hero .cap').textContent = '占用 0.62 GB · 刚刚扫描';
+  document.querySelectorAll('.group .row').forEach((r, i) => {
+    r.querySelector('.n').textContent = i === 0 ? '0' : i === 1 ? '0' : '145';
+  });
+}
+document.querySelectorAll('.side li').forEach(li => li.addEventListener('click', () => go(li.dataset.go)));
+</script>
+</body>
+</html>
