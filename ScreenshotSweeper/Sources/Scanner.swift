@@ -93,10 +93,16 @@ enum Scanner {
                 useExpiry: useExpiry
             )
 
+            // 类目和"该不该删"是两个独立判断：先归到哪个类目，再决定建议
+            let category = CategoryEngine.classify(
+                CategoryEngine.Input(text: text, aspectRatio: ratio)
+            )
+
             items.append(ShotItem(
                 id: id,
                 asset: asset,
                 image: images[id],
+                category: category,
                 bucket: verdict.bucket,
                 reason: verdict.reason,
                 detail: verdict.detail,

@@ -38,10 +38,18 @@ enum DemoData {
                 )
             )
 
+            let category = CategoryEngine.classify(
+                CategoryEngine.Input(
+                    text: s.title + "\n" + s.body,
+                    aspectRatio: Double(pixel.width / pixel.height)
+                )
+            )
+
             return ShotItem(
                 id: "demo-\(i)",
                 asset: nil,
                 image: render(title: s.title, body: s.body, tall: s.tall),
+                category: category,
                 bucket: verdict.bucket,
                 reason: verdict.reason,
                 detail: verdict.detail,
@@ -69,7 +77,15 @@ enum DemoData {
         .init(title: "微信", body: "明天几点到？\n大概八点半\n那我在 A 口等你",
               daysAgo: 15),
         .init(title: "会议纪要", body: "周四 10:30 产品评审\n1. 首页信息层级\n2. 复核流程是否需要撤销\n3. 删除权限的文案",
-              daysAgo: 2)
+              daysAgo: 2),
+        .init(title: "王者荣耀", body: "MVP  12/3/8\n三杀 · 连击\n胜利\n段位 星耀 III 2 星  战力 68,420",
+              daysAgo: 3),
+        .init(title: "王者荣耀", body: "MVP  12/3/8\n三杀 · 连击\n胜利\n段位 星耀 III 2 星",
+              daysAgo: 1, duplicateOf: 9),
+        .init(title: "加好友", body: "扫一扫上面的二维码，加我为好友\n微信号：wxid_8fk2m",
+              daysAgo: 3),
+        .init(title: "设置", body: "关于本机\n存储空间 128 GB\n电池健康 89%\n蜂窝网络\nWi-Fi",
+              daysAgo: 30)
     ]
 
     static func render(title: String, body: String, tall: Bool) -> UIImage {

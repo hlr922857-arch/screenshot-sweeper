@@ -2,10 +2,18 @@ import SwiftUI
 import Photos
 import UIKit
 
+/// 首页：按内容类目浏览截图。
+/// 每个类目的处置策略不同，所以先让人看清"我有哪些类型的截图"，再进类目处理。
 struct HomeView: View {
     @EnvironmentObject var store: SweeperStore
     @State private var path = NavigationPath()
     @State private var showSettings = false
+
+    enum Route: Hashable {
+        case category(ShotCategory)
+        case swipe(ShotCategory)
+        case pending
+    }
 
     var body: some View {
         NavigationStack(path: $path) {
@@ -14,7 +22,8 @@ struct HomeView: View {
                     if store.isDemo { demoBanner }
                     if store.auth == .denied || store.auth == .restricted { authBanner }
                     heroCard
-                    bucketList
+                    if !store.pendingDeletion.isEmpty { pendingBanner }
+                    categoryList
                     explainerCard
                     privacyNote
                 }
@@ -22,7 +31,7 @@ struct HomeView: View {
                 .padding(.bottom, 20)
             }
             .background(Color(.systemGroupedBackground))
-            .navigationTitle("截图管家")
+            .navigationTitle("相册清理")
             .navigationBarTitleDisplayMode(.large)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
@@ -31,20 +40,22 @@ struct HomeView: View {
                     }
                 }
             }
-            .navigationDestination(for: Bucket.self) { bucket in
-                ReviewView(bucket: bucket)
+            .navigationDestination(for: Route.self) { route in
+                switch route {
+                case .category(let category):
+                    CategoryView(category: category)
+                case .swipe(let category):
+                    SwipeView(category: category)
+                case .pending:
+                    DeletePoolView()
+                }
             }
             .safeAreaInset(edge: .bottom) { bottomBar }
         }
         .sheet(isPresented: $showSettings) { SettingsView() }
         .task {
             if store.items.isEmpty { await store.scan() }
-            if ProcessInfo.processInfo.arguments.contains("-review"), path.isEmpty {
-                path.append(Bucket.delete)
-            }
-            if ProcessInfo.processInfo.arguments.contains("-settings") {
-                showSettings = true
-            }
+            handleLaunchArguments()
         }
     }
 
@@ -54,12 +65,15 @@ struct HomeView: View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .firstTextBaseline, spacing: 6) {
                 Text("\(store.items.count)")
-                    .font(.system(size: 42, weight: .semibold, design: .default))
+                    .font(.system(size: 42, weight: .semibold))
                     .monospacedDigit()
                 Text("张截图")
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
                 Spacer()
+                Text("\(store.populatedCategories().count) 个类目")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
             }
             Text("约 \(formatBytes(store.totalBytes)) · \(lastScanText)")
                 .font(.footnote)
@@ -70,7 +84,7 @@ struct HomeView: View {
                 .tint(.red)
                 .padding(.top, 16)
 
-            Text("其中 \(store.count(.delete)) 张可以清理，清完省 \(formatBytes(store.bytes(.delete)))")
+            Text("系统建议删除 \(store.count(.delete)) 张，可省 \(formatBytes(store.bytes(.delete)))")
                 .font(.footnote)
                 .foregroundStyle(.secondary)
                 .padding(.top, 8)
@@ -80,52 +94,96 @@ struct HomeView: View {
         .background(RoundedRectangle(cornerRadius: 20).fill(Color(.secondarySystemGroupedBackground)))
     }
 
-    private var bucketList: some View {
+    private var pendingBanner: some View {
+        Button {
+            path.append(Route.pending)
+        } label: {
+            HStack(spacing: 12) {
+                Image(systemName: "trash.circle.fill")
+                    .font(.title3)
+                    .foregroundStyle(.red)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("待删池 \(store.pendingDeletion.count) 张")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(.primary)
+                    Text("约 \(formatBytes(store.pendingBytes))，确认后一次删掉")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+                Spacer()
+                Image(systemName: "chevron.right")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.tertiary)
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 14)
+            .background(RoundedRectangle(cornerRadius: 16).fill(Color.red.opacity(0.08)))
+        }
+        .buttonStyle(.plain)
+    }
+
+    private var categoryList: some View {
         VStack(spacing: 0) {
-            ForEach(Bucket.allCases) { bucket in
-                NavigationLink(value: bucket) {
-                    HStack(spacing: 12) {
-                        Circle()
-                            .fill(bucket.color)
-                            .frame(width: 9, height: 9)
-                        VStack(alignment: .leading, spacing: 3) {
-                            Text(bucket.title)
-                                .font(.body)
-                                .foregroundStyle(.primary)
-                            Text(bucket.blurb)
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                                .lineLimit(1)
-                        }
-                        Spacer()
-                        Text("\(store.count(bucket))")
-                            .font(.body)
-                            .foregroundStyle(.secondary)
-                            .monospacedDigit()
-                        Image(systemName: "chevron.right")
-                            .font(.caption.weight(.semibold))
-                            .foregroundStyle(.tertiary)
-                    }
-                    .padding(.horizontal, 16)
-                    .padding(.vertical, 14)
+            ForEach(Array(store.populatedCategories().enumerated()), id: \.element.category) { i, entry in
+                NavigationLink(value: Route.category(entry.category)) {
+                    categoryRow(entry.category, count: entry.items.count)
                 }
                 .buttonStyle(.plain)
-                .disabled(store.count(bucket) == 0)
-                .opacity(store.count(bucket) == 0 ? 0.45 : 1)
 
-                if bucket != Bucket.allCases.last {
-                    Divider().padding(.leading, 16)
+                if i < store.populatedCategories().count - 1 {
+                    Divider().padding(.leading, 64)
                 }
             }
         }
         .background(RoundedRectangle(cornerRadius: 16).fill(Color(.secondarySystemGroupedBackground)))
     }
 
+    private func categoryRow(_ category: ShotCategory, count: Int) -> some View {
+        HStack(spacing: 12) {
+            Image(systemName: category.symbol)
+                .font(.system(size: 16, weight: .semibold))
+                .foregroundStyle(category.color)
+                .frame(width: 36, height: 36)
+                .background(RoundedRectangle(cornerRadius: 10).fill(category.color.opacity(0.12)))
+
+            VStack(alignment: .leading, spacing: 3) {
+                Text(category.title)
+                    .font(.body)
+                    .foregroundStyle(.primary)
+                Text(category.blurb)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+            }
+
+            Spacer()
+
+            VStack(alignment: .trailing, spacing: 2) {
+                Text("\(count)")
+                    .font(.body)
+                    .foregroundStyle(.secondary)
+                    .monospacedDigit()
+                let suggestion = store.items(in: category).filter { $0.bucket == .delete }.count
+                if suggestion > 0 {
+                    Text("建议删 \(suggestion)")
+                        .font(.caption2)
+                        .foregroundStyle(.red.opacity(0.8))
+                }
+            }
+
+            Image(systemName: "chevron.right")
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(.tertiary)
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 12)
+    }
+
     private var explainerCard: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text("为什么不是「一键自动删」")
+            Text("怎么用")
                 .font(.subheadline.weight(.semibold))
-            Text("iOS 不允许 App 在后台静默删除照片，每次删除都必须由系统弹窗确认。所以这里做的是：把要删的挑出来，你只确认一次。")
+            Text("选一个类目进去：网格里可以多选批量标记，也可以逐张滑动——默认向下是保留、向左是删除，方向可以在设置里改。标记完到待删池确认一次，系统只弹一次确认框。")
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -137,7 +195,7 @@ struct HomeView: View {
     }
 
     private var privacyNote: some View {
-        Text("识别全部在本机完成，App 没有网络权限。截图里的聊天、验证码、余额不会离开这台手机。")
+        Text("识别全部在本机完成，App 没有网络请求。截图里的聊天、验证码、余额不会离开这台手机。")
             .font(.caption)
             .foregroundStyle(.secondary)
             .padding(.horizontal, 4)
@@ -186,7 +244,7 @@ struct HomeView: View {
                         Text("扫描中 \(Int(scanProgress * 100))%")
                     } else {
                         Image(systemName: "arrow.triangle.2.circlepath")
-                        Text("扫描相册截图")
+                        Text("重新扫描截图")
                     }
                 }
                 .font(.headline)
@@ -228,6 +286,32 @@ struct HomeView: View {
         let f = DateFormatter()
         f.dateFormat = "HH:mm"
         return "扫描于 \(f.string(from: d))"
+    }
+
+    /// 截图验证用的启动参数
+    private func handleLaunchArguments() {
+        let args = ProcessInfo.processInfo.arguments
+        if args.contains("-settings") { showSettings = true }
+        if args.contains("-pending") {
+            if store.pendingDeletion.isEmpty {
+                // 截图 / 演示用：先把建议删除的几张放进待删池，好看清界面
+                store.addToPending(Set(store.items.filter { $0.bucket == .delete }.prefix(4).map(\.id)))
+            }
+            if path.isEmpty { path.append(Route.pending) }
+            return
+        }
+        if args.contains("-review") {
+            // 优先进有"建议删除"的类目，便于验证滑卡与标记
+            let target = store.populatedCategories()
+                .first { $0.items.contains { $0.bucket == .delete } }?.category
+                ?? store.populatedCategories().first?.category
+            guard let target, path.isEmpty else { return }
+            if args.contains("-swipe") {
+                path.append(Route.swipe(target))
+            } else {
+                path.append(Route.category(target))
+            }
+        }
     }
 }
 
