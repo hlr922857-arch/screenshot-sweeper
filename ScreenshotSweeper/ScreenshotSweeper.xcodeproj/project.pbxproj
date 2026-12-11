@@ -15,15 +15,30 @@
 		415BD535CEAFE80F54EA8ACE /* Store.swift in Sources */ = {isa = PBXBuildFile; fileRef = C44388EAF5691A4E5E0F0DE2 /* Store.swift */; };
 		513C8F365B2A8BE0D557312D /* App.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1CEFDA490A6DC06EC3D57E28 /* App.swift */; };
 		97D5045E392B962038727D98 /* Models.swift in Sources */ = {isa = PBXBuildFile; fileRef = C19F9AF2B58FAD42BD69A2C3 /* Models.swift */; };
+		999EE4382F5FAA38B6ECBEEF /* Decision.swift in Sources */ = {isa = PBXBuildFile; fileRef = 057453FE6CA56BA7B7B0FD1E /* Decision.swift */; };
 		ACDF0EC140A52358A335F8F3 /* HomeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1FAEC93042036456E38F9FC /* HomeView.swift */; };
 		D542DFD8563FC6F23A9B4ED2 /* PhotoLibrary.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7379798E9888F62FDE0BBE52 /* PhotoLibrary.swift */; };
 		ED11832F98128C89D4D0946E /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = A75A5D97576163862DB3C046 /* Assets.xcassets */; };
+		FC8306BB41CC9CFFCE7D76C9 /* DecisionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E8C9B362BD478D96C2961DA /* DecisionTests.swift */; };
 /* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		9D39320CB09F7A2C28C6E206 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 22308F4A5D2862EAFE32F70A /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 0EF7C8E90A58D324DBA2522A;
+			remoteInfo = ScreenshotSweeper;
+		};
+/* End PBXContainerItemProxy section */
 
 /* Begin PBXFileReference section */
 		01205DDC4F7F522318D7B0B5 /* Classifier.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Classifier.swift; sourceTree = "<group>"; };
+		057453FE6CA56BA7B7B0FD1E /* Decision.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Decision.swift; sourceTree = "<group>"; };
+		0E8C9B362BD478D96C2961DA /* DecisionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DecisionTests.swift; sourceTree = "<group>"; };
 		1CEFDA490A6DC06EC3D57E28 /* App.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = App.swift; sourceTree = "<group>"; };
 		1D615B8B64660FF48BB4B2E9 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
+		2AC58BBADD99C11A1390140C /* ScreenshotSweeperTests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = ScreenshotSweeperTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		577B4A6988F36597CCD28C3D /* Scanner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Scanner.swift; sourceTree = "<group>"; };
 		58316ABE49F2241FC1B5DF6F /* DemoData.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DemoData.swift; sourceTree = "<group>"; };
 		7379798E9888F62FDE0BBE52 /* PhotoLibrary.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhotoLibrary.swift; sourceTree = "<group>"; };
@@ -49,14 +64,24 @@
 			children = (
 				7169A652DF0457942CB376CE /* Resources */,
 				FD9D5677C1752161FA4AD9BD /* Sources */,
+				C545B5D7BDD288EBCEB34394 /* Tests */,
 				C74036B1A8914A75A78EC4B9 /* Products */,
 			);
+			sourceTree = "<group>";
+		};
+		C545B5D7BDD288EBCEB34394 /* Tests */ = {
+			isa = PBXGroup;
+			children = (
+				0E8C9B362BD478D96C2961DA /* DecisionTests.swift */,
+			);
+			path = Tests;
 			sourceTree = "<group>";
 		};
 		C74036B1A8914A75A78EC4B9 /* Products */ = {
 			isa = PBXGroup;
 			children = (
 				AADD0AB86A1CE816BCAA4B66 /* ScreenshotSweeper.app */,
+				2AC58BBADD99C11A1390140C /* ScreenshotSweeperTests.xctest */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -66,6 +91,7 @@
 			children = (
 				1CEFDA490A6DC06EC3D57E28 /* App.swift */,
 				01205DDC4F7F522318D7B0B5 /* Classifier.swift */,
+				057453FE6CA56BA7B7B0FD1E /* Decision.swift */,
 				58316ABE49F2241FC1B5DF6F /* DemoData.swift */,
 				C1FAEC93042036456E38F9FC /* HomeView.swift */,
 				C19F9AF2B58FAD42BD69A2C3 /* Models.swift */,
@@ -99,6 +125,24 @@
 			productReference = AADD0AB86A1CE816BCAA4B66 /* ScreenshotSweeper.app */;
 			productType = "com.apple.product-type.application";
 		};
+		DA50C813D942FBEF49C01415 /* ScreenshotSweeperTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 2FD3830558C9CCF39FDDC456 /* Build configuration list for PBXNativeTarget "ScreenshotSweeperTests" */;
+			buildPhases = (
+				D649F8289D1C4621C31011EB /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				81670BB66E6A3D8499C2DE79 /* PBXTargetDependency */,
+			);
+			name = ScreenshotSweeperTests;
+			packageProductDependencies = (
+			);
+			productName = ScreenshotSweeperTests;
+			productReference = 2AC58BBADD99C11A1390140C /* ScreenshotSweeperTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -128,6 +172,7 @@
 			projectRoot = "";
 			targets = (
 				0EF7C8E90A58D324DBA2522A /* ScreenshotSweeper */,
+				DA50C813D942FBEF49C01415 /* ScreenshotSweeperTests */,
 			);
 		};
 /* End PBXProject section */
@@ -150,6 +195,7 @@
 			files = (
 				513C8F365B2A8BE0D557312D /* App.swift in Sources */,
 				1212223CEAFEDD1224B4C672 /* Classifier.swift in Sources */,
+				999EE4382F5FAA38B6ECBEEF /* Decision.swift in Sources */,
 				07C6E1039BC7AA66495E9539 /* DemoData.swift in Sources */,
 				ACDF0EC140A52358A335F8F3 /* HomeView.swift in Sources */,
 				97D5045E392B962038727D98 /* Models.swift in Sources */,
@@ -161,9 +207,59 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		D649F8289D1C4621C31011EB /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				FC8306BB41CC9CFFCE7D76C9 /* DecisionTests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
 
+/* Begin PBXTargetDependency section */
+		81670BB66E6A3D8499C2DE79 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 0EF7C8E90A58D324DBA2522A /* ScreenshotSweeper */;
+			targetProxy = 9D39320CB09F7A2C28C6E206 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
 /* Begin XCBuildConfiguration section */
+		092B9D6680276FB667DC2404 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.rhl.ScreenshotSweeperTests;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/ScreenshotSweeper.app/ScreenshotSweeper";
+			};
+			name = Release;
+		};
+		6DF1B63193A45B1000A29B45 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.rhl.ScreenshotSweeperTests;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/ScreenshotSweeper.app/ScreenshotSweeper";
+			};
+			name = Debug;
+		};
 		79A7937FDFE72E85F6B6BB82 /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
@@ -328,6 +424,15 @@
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
+		2FD3830558C9CCF39FDDC456 /* Build configuration list for PBXNativeTarget "ScreenshotSweeperTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				6DF1B63193A45B1000A29B45 /* Debug */,
+				092B9D6680276FB667DC2404 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
 		CB3065E84FBCAC2F29C29210 /* Build configuration list for PBXProject "ScreenshotSweeper" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (

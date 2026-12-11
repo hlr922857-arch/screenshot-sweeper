@@ -39,3 +39,27 @@ targets:
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
         UIUserInterfaceStyle: Light
+  # 规则层单测：不需要相册、不需要真机，模拟器跑几秒出结果
+  ScreenshotSweeperTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - path: Tests
+    dependencies:
+      - target: ScreenshotSweeper
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.rhl.ScreenshotSweeperTests
+        GENERATE_INFOPLIST_FILE: "YES"
+schemes:
+  ScreenshotSweeper:
+    build:
+      targets:
+        ScreenshotSweeper: all
+        ScreenshotSweeperTests: [test]
+    run:
+      config: Debug
+    test:
+      config: Debug
+      targets:
+        - ScreenshotSweeperTests

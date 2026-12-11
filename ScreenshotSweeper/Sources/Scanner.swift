@@ -70,56 +70,36 @@ enum Scanner {
         var items: [ShotItem] = []
         items.reserveCapacity(assets.count)
 
+        // 原图 id -> 日期描述，给"重复截图"的理由用
+        var dateLabel: [String: String] = [:]
+
         for asset in assets {
             let id = asset.localIdentifier
+            let created = asset.creationDate ?? Date()
+            dateLabel[id] = dateFormatter.string(from: created)
+
             let text = texts[id] ?? ""
             let px = sizes[id] ?? CGSize(width: asset.pixelWidth, height: asset.pixelHeight)
-            let ratio = px.height > 0 ? px.width / px.height : 1
-            let created = asset.creationDate ?? Date()
+            let ratio = px.height > 0 ? Double(px.width / px.height) : 1
             let ageDays = Int(Date().timeIntervalSince(created) / 86400)
 
-            var bucket: Bucket = .confirm
-            var reason = "内容待判断"
-            var detail = ""
-
-            if let originalId = duplicateOf[id] {
-                bucket = .delete
-                reason = "重复截图"
-                if let original = items.first(where: { $0.id == originalId }) {
-                    detail = "与 \(dateFormatter.string(from: original.created)) 的那张高度相似"
-                } else {
-                    detail = "与较新的一张高度相似"
-                }
-            } else if useExpiry, let hit = Rules.expireHit(text), ageDays > 2 {
-                bucket = .delete
-                reason = "已失效"
-                detail = "含「\(hit)」，已过 \(ageDays) 天"
-            } else if let hit = Rules.keepHit(text) {
-                bucket = .keep
-                reason = "含「\(hit)」"
-                detail = "通常是要留的凭证"
-            } else if ratio < 0.62 {
-                bucket = .keep
-                reason = "长截图"
-                detail = "信息密度高，重截成本大"
-            } else if text.count < 4 {
-                bucket = .confirm
-                reason = "几乎没文字"
-                detail = "看不出内容，需要你判断"
-            } else {
-                bucket = .confirm
-                reason = "内容待判断"
-                let snippet = text.replacingOccurrences(of: "\n", with: " ")
-                detail = String(snippet.prefix(34))
-            }
+            let verdict = DecisionEngine.evaluate(
+                DecisionEngine.Input(
+                    ocrText: text,
+                    aspectRatio: ratio,
+                    ageDays: ageDays,
+                    duplicateLabel: duplicateOf[id].map { dateLabel[$0] ?? "较新的那张" }
+                ),
+                useExpiry: useExpiry
+            )
 
             items.append(ShotItem(
                 id: id,
                 asset: asset,
                 image: images[id],
-                bucket: bucket,
-                reason: reason,
-                detail: detail,
+                bucket: verdict.bucket,
+                reason: verdict.reason,
+                detail: verdict.detail,
                 created: created,
                 pixelSize: px
             ))
