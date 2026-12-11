@@ -26,12 +26,9 @@ cd ScreenshotSweeper && xcodegen generate
 open ScreenshotSweeper.xcodeproj
 ```
 
-真机调试前改两处，否则签名会失败：
+真机调试只需要告诉 Xcode 用哪个签名团队：打开工程 → 选中 target → `Signing & Capabilities` → Team 选你的账号。工程本身不带硬编码的 Team ID，fork 之后不会踩到别人的证书。
 
-1. `project.yml` 里的 `DEVELOPMENT_TEAM` 换成你自己的 Team ID
-2. `PRODUCT_BUNDLE_IDENTIFIER` 换成唯一值
-
-改完 `xcodegen generate` 重新生成工程。
+想换 Bundle ID 就改 `project.yml` 里的 `PRODUCT_BUNDLE_IDENTIFIER`，再 `xcodegen generate`。
 
 打未签名 ipa（给 Sideloadly / AltStore 用）：
 
@@ -42,7 +39,7 @@ open ScreenshotSweeper.xcodeproj
 ## 装到自己的 iPhone
 
 ```bash
-./install-to-iphone.sh
+DEVELOPMENT_TEAM=ABCDE12345 ./install-to-iphone.sh
 ```
 
 前提：Xcode 里登录过一次 Apple ID（Xcode → Settings → Accounts）。否则会报 `No Accounts`，建不出描述文件。
