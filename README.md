@@ -109,7 +109,9 @@ xcodebuild test -project ScreenshotSweeper.xcodeproj -scheme ScreenshotSweeper \
   -destination 'platform=iOS Simulator,name=iPhone 18 Pro' CODE_SIGNING_ALLOWED=NO
 ```
 
-36 个用例：类目识别 17、删除建议 12、滑动方向映射 7。0.06 秒跑完。
+46 个用例：类目识别 17、删除建议 12、滑动方向映射 7、dHash 与真实图片 10。规则层 0.1 秒内跑完，真实图片与真实相册用例各需十几秒（要解码 PNG、要读模拟器相册）。
+
+`Tests/RealImageTests.swift` 拿 `testshots/` 里的 12 张仿真截图 + 2 张相机照片跑完整识别链路，断言两类反例：截图要认出类目，相机照片不许被判成截图。`Tests/LiveLibraryTests.swift` 直接读模拟器相册，跑通"授权 → 取截图 → 分类 → 删除建议"全流程。
 
 其中两个是回归测试：
 
@@ -178,6 +180,12 @@ ScreenshotSweeper/
     CategoryEngineTests.swift
     DecisionTests.swift
     SwipeConfigTests.swift
+    HashTests.swift          dHash 距离与阈值
+    RealImageTests.swift     真实 PNG 跑全链路
+    LiveLibraryTests.swift   读模拟器相册跑一次扫描
+  testshots/                 12 张仿真截图 + 2 张相机反例
+  import/                    同批图带 EXIF 日期，用于验证"已失效"
+  screenshots/               README 里的界面图
 scripts/upload-testflight.sh  归档并上传 App Store Connect
 scripts/package-ipa.sh        打未签名 ipa
 ```
@@ -186,15 +194,22 @@ scripts/package-ipa.sh        打未签名 ipa
 
 ## 调试启动参数
 
+参数只在冷启动时生效，**每次先 terminate**，否则 `simctl` 只是把已运行的 App 切到前台：
+
 ```bash
-xcrun simctl launch booted com.rhl.ScreenshotSweeper -review          # 进类目网格
-xcrun simctl launch booted com.rhl.ScreenshotSweeper -review -select   # 多选态
-xcrun simctl launch booted com.rhl.ScreenshotSweeper -review -swipe    # 滑卡页
-xcrun simctl launch booted com.rhl.ScreenshotSweeper -review -swipe -drag    # 拖动中的反馈
-xcrun simctl launch booted com.rhl.ScreenshotSweeper -review -swipe -result  # 看完一类的结果页
-xcrun simctl launch booted com.rhl.ScreenshotSweeper -pending          # 待删池
-xcrun simctl launch booted com.rhl.ScreenshotSweeper -settings         # 设置
+UDID=$(xcrun simctl list devices booted -j | grep -o '"udid" : "[^"]*"' | head -1 | cut -d'"' -f4)
+run() { xcrun simctl terminate $UDID com.rhl.ScreenshotSweeper; sleep 1; xcrun simctl launch $UDID com.rhl.ScreenshotSweeper "$@"; }
+
+run -review          # 进类目网格
+run -review -select  # 多选态
+run -review -swipe   # 滑卡页
+run -review -swipe -drag     # 拖动中的反馈
+run -review -swipe -result   # 看完一类的结果页
+run -pending         # 待删池
+run -settings        # 设置
 ```
+
+想自己造数据：`xcrun simctl addmedia $UDID testshots/*.png`（`import/` 里是带日期的同一批图，用于验证"已失效"规则）。
 
 ## License
 

@@ -44,8 +44,7 @@ enum CategoryEngine {
                   "缓存完成", "会员抢先看", "已缓存", "全集"]),
         (.shopping, ["已发货", "待收货", "确认收货", "运单号", "已签收",
                      "购物车", "快递", "物流", "商品详情", "加入购物车"]),
-        (.document, ["附件", "签署", "合同", "表格", "页码", "文档",
-                     "PDF", "Word", "Excel"]),
+        (.document, ["表格", "页码", "文档", "PDF", "Word", "Excel"]),
         (.social, ["小红书", "微博", "抖音", "朋友圈", "私信", "话题",
                    "热门", "转发微博"]),
         (.system, ["关于本机", "存储空间", "蜂窝网络", "电池健康",
@@ -63,13 +62,14 @@ enum CategoryEngine {
         (.game, ["等级", "经验", "奖励", "挑战", "排行", "角色", "皮肤",
                  "金币", "钻石", "积分", "关卡"]),
         (.chat, ["微信", "聊天", "消息", "回复", "好友", "消息记录",
-                 "晚上", "明天", "在吗"]),
+                 "晚上", "明天", "在吗", "几点", "打电话", "等你", "见面",
+                 "到家", "路上", "吃饭", "哈哈"]),
         (.video, ["视频", "播放", "剧集", "字幕", "高清", "1080P", "4K",
                   "投屏", "进度"]),
         (.map, ["地图", "公里", "米", "分钟", "路口", "出口", "公交",
                 "地铁", "路线"]),
         (.document, ["文件", "签字", "条款", "甲方", "乙方", "金额",
-                     "日期", "编号"]),
+                     "日期", "编号", "合同", "签署", "附件"]),
         (.social, ["点赞", "粉丝", "关注", "评论", "转发", "帖子",
                    "动态", "主页", "分享", "收藏", "热门", "话题"]),
         (.article, ["文章", "正文", "标题", "段落", "网页", "链接",
@@ -79,15 +79,26 @@ enum CategoryEngine {
 
     static func classify(_ input: Input) -> ShotCategory {
         let text = input.text
+        // OCR 有时会把 PDF / 1080P 识别成小写，关键词匹配统一忽略大小写
+        let lower = text.lowercased()
+
+        func hits(_ word: String) -> Bool { lower.contains(word.lowercased()) }
 
         // 没有文字：只能靠形状猜，猜不准就给"其他"
         guard text.trimmingCharacters(in: .whitespacesAndNewlines).count >= 2 else {
             return .other
         }
 
+        // 0. 拼接长图（宽高比 < 0.34）且文字量很大，几乎一定是文章/网页。
+        //    这一条要排在强特征之前：一篇文章里很可能顺口提到"取件码""二维码"，
+        //    早先的版本因此把一篇讲截图管理的长文判成了"验证码 / 取件码"。
+        if input.aspectRatio < 0.34, text.count >= 100 {
+            return .article
+        }
+
         // 1. 强特征：命中即定类
         for (category, words) in hardRules {
-            if words.contains(where: { text.contains($0) }) {
+            if words.contains(where: hits) {
                 return category
             }
         }
@@ -103,7 +114,7 @@ enum CategoryEngine {
         var best: (category: ShotCategory, score: Int)?
         for (category, words) in softRules {
             var score = 0
-            for word in words where text.contains(word) { score += 1 }
+            for word in words where hits(word) { score += 1 }
             if score >= 2, score > (best?.score ?? 0) {
                 best = (category, score)
             }

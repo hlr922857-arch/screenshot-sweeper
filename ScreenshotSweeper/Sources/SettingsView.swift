@@ -8,6 +8,7 @@ struct SettingsView: View {
     @AppStorage("rule.dedup") private var useDedup = true
     @AppStorage("rule.ocr") private var useOCR = true
     @AppStorage("rule.expiry") private var useExpiry = true
+    @AppStorage("rule.imported") private var useImported = true
 
     @State private var notice: String?
 
@@ -90,6 +91,7 @@ struct SettingsView: View {
             Toggle("重复截图去重", isOn: $useDedup)
             Toggle("文字识别 OCR", isOn: $useOCR)
             Toggle("过期取件码 / 验证码", isOn: $useExpiry)
+            Toggle("识别从电脑导入的截图", isOn: $useImported)
             Button("重新扫描并重新分类") {
                 Task { await store.scan() }
                 dismiss()
@@ -98,7 +100,7 @@ struct SettingsView: View {
         } header: {
             Text("识别规则")
         } footer: {
-            Text("关闭开关后要重新扫描才生效。类目识别依赖 OCR，关掉文字识别后大部分截图会进「其他截图」。")
+            Text("关闭开关后要重新扫描才生效。类目识别依赖 OCR，关掉文字识别后大部分截图会进「其他截图」。\n\n「识别从电脑导入的截图」：系统只给本机按出来的截图打标记，AirDrop、iCloud 同步、从备份恢复的截图不带这个标记。打开后会按「短边等于某块 iPhone 屏幕宽度」再兜一层，相机照片不会被误认。")
         }
     }
 

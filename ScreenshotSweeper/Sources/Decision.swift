@@ -33,6 +33,10 @@ enum DecisionEngine {
     /// 文字少于这个长度视为"几乎没内容"。
     static let minMeaningfulCharacters: Int = 4
 
+    /// 超过这个字数就不按"时效类"处理。取件码、验证码截图的文字只有几十个字；
+    /// 一篇讲取件码的文章有几百个字——早先的版本会把这种文章判成"已失效"。
+    static let expiryMaxCharacters: Int = 240
+
     /// 判断顺序很重要：先确认事实（重复），再判断是否过期，最后才看内容价值。
     /// 任何一步说不准都往下走，走到最后是"待确认"，不会误判成删除。
     static func evaluate(_ input: Input, useExpiry: Bool = true) -> Output {
@@ -44,7 +48,11 @@ enum DecisionEngine {
         }
 
         // 2. 时效类已过期：取件码、验证码、二维码这类，过了两天就没用了。
+        //    只对"字少、不是长图"的截图成立——长文章里顺口提到"取件码"是常事，
+        //    那种图不该被判成已失效。
         if useExpiry,
+           input.ocrText.count <= expiryMaxCharacters,
+           input.aspectRatio >= longScreenshotRatio,
            let hit = Rules.expireHit(input.ocrText),
            input.ageDays > expiryGraceDays {
             return Output(bucket: .delete,

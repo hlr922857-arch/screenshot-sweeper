@@ -108,4 +108,33 @@ final class DecisionTests: XCTestCase {
         XCTAssertEqual(Classifier.distance(0b1010, 0b1000), 1)
         XCTAssertEqual(Classifier.distance(42, 42), 0)
     }
+
+    // MARK: 时效规则不能误伤长文
+
+    /// 一篇讲"取件码该不该删"的长文，正文里出现"取件码"三个字，
+    /// 早先的版本会把它判成"已失效"并建议删除。文字量大的图不该走时效规则。
+    func testLongArticleMentioningCodeIsNotExpired() {
+        let article = String(repeating: "取件码过期之后应该怎么清理，这一点很值得讨论。", count: 12)
+        XCTAssertGreaterThan(article.count, DecisionEngine.expiryMaxCharacters)
+        let out = evaluate(text: article, age: 30)
+        XCTAssertNotEqual(out.bucket, .delete, "长文不应因为提到「取件码」被判为已失效")
+    }
+
+    /// 真正的取件码短信只有几十个字，仍然要判已失效
+    func testShortCodeScreenshotIsExpired() {
+        let sms = "【菜鸟驿站】您的包裹已到 6 栋 2 单元快递柜，取件码 6-3-2019，请于 24 小时内取件。"
+        let out = evaluate(text: sms, age: 6)
+        XCTAssertEqual(out.bucket, .delete)
+        XCTAssertEqual(out.reason, "已失效")
+    }
+
+    // MARK: 金额关键词只认真金额
+
+    func testCurrencyWithoutAmountIsNotKeepKeyword() {
+        // 导航截图里的地铁票价，不该被当成"要留的凭证"
+        XCTAssertNil(Rules.keepHit("地铁 1号线 ¥5 步行+公交 41 分钟"))
+        // 有小数或千分位的才算金额
+        XCTAssertEqual(Rules.keepHit("¥ 3,280.00 交易成功"), "¥")
+        XCTAssertEqual(Rules.keepHit("合计 ¥148.00"), "¥")
+    }
 }

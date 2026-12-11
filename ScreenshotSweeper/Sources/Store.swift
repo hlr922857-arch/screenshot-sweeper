@@ -103,12 +103,14 @@ final class SweeperStore: ObservableObject {
         let ocr = defaults.object(forKey: "rule.ocr") as? Bool ?? true
         let dedup = defaults.object(forKey: "rule.dedup") as? Bool ?? true
         let expiry = defaults.object(forKey: "rule.expiry") as? Bool ?? true
+        let imported = defaults.object(forKey: "rule.imported") as? Bool ?? true
 
         phase = .scanning(0)
         let summary = await Scanner.scan(
             useOCR: ocr,
             useDedup: dedup,
-            useExpiry: expiry
+            useExpiry: expiry,
+            includeImported: imported
         ) { p in
             Task { @MainActor in
                 self.phase = .scanning(p)

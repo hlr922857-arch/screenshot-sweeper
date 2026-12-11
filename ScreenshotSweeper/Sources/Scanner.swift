@@ -15,10 +15,11 @@ enum Scanner {
         useOCR: Bool,
         useDedup: Bool,
         useExpiry: Bool,
+        includeImported: Bool = true,
         progress: @escaping (Double) -> Void
     ) async -> ScanSummary {
 
-        let assets = PhotoLibrary.fetchScreenshots()
+        let assets = PhotoLibrary.fetchScreenshots(includeImported: includeImported)
         guard !assets.isEmpty else { return ScanSummary() }
 
         var hashes: [String: UInt64] = [:]
@@ -40,13 +41,30 @@ enum Scanner {
         if useOCR {
             let candidates = Array(assets.prefix(60))
             let ocrTotal = Double(candidates.count)
-            for (i, asset) in candidates.enumerated() {
+            var processed = 0
+            // Vision 每次请求都是独立的，可以小批并发。串行跑 12 张要 10 秒以上，
+            // 几百张时用户会以为卡死。批大小 4 在实际设备上不会把内存顶上去。
+            let batch = 4
+            var index = 0
+            while index < candidates.count {
                 if Task.isCancelled { break }
-                if let img = await PhotoLibrary.thumbnail(for: asset, maxPixel: 640) {
-                    let text = Classifier.ocr(img)
-                    if !text.isEmpty { texts[asset.localIdentifier] = text }
+                let chunk = Array(candidates[index..<min(index + batch, candidates.count)])
+                await withTaskGroup(of: (String, String).self) { group in
+                    for asset in chunk {
+                        group.addTask {
+                            guard let img = await PhotoLibrary.thumbnail(for: asset, maxPixel: 800) else {
+                                return (asset.localIdentifier, "")
+                            }
+                            return (asset.localIdentifier, Classifier.ocr(img))
+                        }
+                    }
+                    for await (id, text) in group {
+                        if !text.isEmpty { texts[id] = text }
+                        processed += 1
+                        progress(0.55 + (Double(processed) / ocrTotal) * 0.42)
+                    }
                 }
-                progress(0.55 + (Double(i + 1) / ocrTotal) * 0.42)
+                index += batch
             }
         }
 
