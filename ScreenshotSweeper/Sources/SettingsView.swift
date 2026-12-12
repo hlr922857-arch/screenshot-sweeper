@@ -18,6 +18,7 @@ struct SettingsView: View {
             ruleSection
             categorySection
             privacySection
+            legalSection
             testSection
         }
         .safeAreaPadding(.bottom, 84)   // 给悬浮玻璃 Tab 栏留位
@@ -147,6 +148,20 @@ struct SettingsView: View {
             Button("载入演示数据") {
                 store.loadDemo()
             }
+        }
+    }
+
+    // MARK: - 法律
+
+    private var legalSection: some View {
+        Section {
+            NavigationLink("免责声明") {
+                DisclaimerView()
+            }
+        } header: {
+            Text("法律")
+        } footer: {
+            Text("使用本软件即视为同意上述条款。删除操作均需您确认，请先备份重要照片。")
         }
     }
 
