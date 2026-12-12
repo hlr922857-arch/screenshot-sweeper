@@ -19,7 +19,7 @@ struct PhotoManageView: View {
     @State private var loadFailed = false
 
     /// 触发判定的位移阈值
-    private let threshold: CGFloat = 110
+    private let threshold: CGFloat = 90
     /// 开始显示方向反馈的起判距离
     private let feedbackStart: CGFloat = 18
 
@@ -91,15 +91,42 @@ struct PhotoManageView: View {
                 }
 
                 overlay
+
+                // 右上角直接删除：点一下就弹系统确认框，不用进任何模式
+                VStack {
+                    HStack {
+                        Spacer()
+                        deleteButton
+                    }
+                    Spacer()
+                }
             }
+            // 宽度扣掉左右各 16pt 内边距，再由 padding 补回，
+            // 保证卡片在 GeometryReader 里正好占满且左右对称
+            .frame(width: geo.size.width - 32, height: geo.size.height)
+            .padding(.horizontal, 16)
             .offset(drag)
             .rotationEffect(.degrees(rotation))
             .gesture(gesture)
-            .frame(width: geo.size.width, height: geo.size.height)
-            .padding(.horizontal, 16)
         }
         .padding(.vertical, 8)
         .task(id: currentAsset?.localIdentifier) { await loadCurrentImage() }
+    }
+
+    private var deleteButton: some View {
+        Button {
+            Task { await deleteCurrent() }
+        } label: {
+            Image(systemName: "trash.fill")
+                .font(.system(size: 14, weight: .semibold))
+                .foregroundStyle(.red)
+                .frame(width: 34, height: 34)
+                .background(Circle().fill(.regularMaterial))
+                .overlay(Circle().strokeBorder(.white.opacity(0.4), lineWidth: 0.6))
+                .shadow(color: .black.opacity(0.15), radius: 4, y: 2)
+        }
+        .disabled(busy || currentAsset == nil)
+        .accessibilityLabel("删除这张照片")
     }
 
     /// 拖动中的中央提示
