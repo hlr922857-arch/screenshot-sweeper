@@ -20,6 +20,7 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.rhl.ScreenshotSweeper
+        DEVELOPMENT_TEAM: "Y8J486Y8M5"
         PRODUCT_NAME: ScreenshotSweeper
         TARGETED_DEVICE_FAMILY: "1"
         ENABLE_PREVIEWS: "YES"
