@@ -11,6 +11,7 @@ struct PhotoManageView: View {
 
     @State private var deck: [PHAsset] = []
     @State private var marked: [PHAsset] = []          // 待删队列
+    @State private var history: [(PHAsset, Op)] = []   // 操作历史，供上滑撤销
     @State private var loaded = false
     @State private var currentImage: UIImage?
     @State private var viewedCount = 0
@@ -19,6 +20,9 @@ struct PhotoManageView: View {
     @State private var drag: CGSize = .zero
     @State private var finished = false
     @State private var loadFailed = false
+
+    /// 单步操作类型：浏览过 / 已标记删除
+    private enum Op { case viewed, marked }
 
     /// 触发判定的位移阈值
     private let threshold: CGFloat = 90
@@ -92,16 +96,18 @@ struct PhotoManageView: View {
                 .foregroundStyle(.secondary)
                 .monospacedDigit()
             Spacer()
-            if !marked.isEmpty {
-                // 撤销 = 从待删队列里移掉最后一张（它根本不会被删，无需确认）
+            if !marked.isEmpty || !history.isEmpty {
+                // 撤销：误标/误翻的那张回到最前面
                 Button {
-                    _ = marked.popLast()
+                    withAnimation(.spring(response: 0.32, dampingFraction: 0.8)) { undoLast() }
                 } label: {
-                    Label("已标 \(marked.count) 张 · 撤销", systemImage: "arrow.uturn.backward")
+                    Label(marked.isEmpty ? "撤销" : "已标 \(marked.count) 张 · 撤销",
+                          systemImage: "arrow.uturn.backward")
                         .font(.footnote.weight(.medium))
-                        .foregroundStyle(.red)
+                        .foregroundStyle(marked.isEmpty ? .blue : .red)
                 }
                 .buttonStyle(.plain)
+                .disabled(history.isEmpty)
             } else if deletedCount > 0 {
                 Label("\(deletedCount)", systemImage: "trash.fill")
                     .font(.footnote.weight(.medium))
@@ -185,6 +191,11 @@ struct PhotoManageView: View {
                     .font(.system(size: 34, weight: .bold))
                 Text("下一张")
                     .font(.headline)
+            case .back:
+                Image(systemName: "arrow.uturn.backward")
+                    .font(.system(size: 34, weight: .bold))
+                Text("松手撤销上一步")
+                    .font(.headline)
             case nil:
                 EmptyView()
             }
@@ -201,14 +212,24 @@ struct PhotoManageView: View {
         .allowsHitTesting(false)
     }
 
+    private var overlayColor: Color {
+        switch pendingDirection {
+        case .delete: return .red
+        case .next:   return .blue
+        case .back:   return .orange
+        case nil:     return .blue
+        }
+    }
+
     /// 底部方向图例（极简）
     private var legend: some View {
-        HStack(spacing: 10) {
+        HStack(spacing: 8) {
             legendItem("arrow.down", "下一张", .blue)
-            legendItem("arrow.left", "标记删除", .red)
-            legendItem("arrow.right", "标记删除", .red)
+            legendItem("arrow.left", "删除", .red)
+            legendItem("arrow.right", "删除", .red)
+            legendItem("arrow.up", "撤销", .orange)
         }
-        .padding(.horizontal, 16)
+        .padding(.horizontal, 14)
         .padding(.vertical, 10)
         .background(.ultraThinMaterial)
     }
@@ -321,7 +342,7 @@ struct PhotoManageView: View {
 
     // MARK: - 手势与执行
 
-    private enum Pending { case delete, next }
+    private enum Pending { case delete, next, back }
 
     private var gesture: some Gesture {
         DragGesture(minimumDistance: 6)
@@ -334,10 +355,15 @@ struct PhotoManageView: View {
                     snapBack()
                     return
                 }
-                if direction == .delete {
+                switch direction {
+                case .delete:
                     withAnimation(.easeOut(duration: 0.18)) { markCurrent() }
-                } else {
+                case .next:
                     advance()
+                case .back:
+                    withAnimation(.spring(response: 0.32, dampingFraction: 0.8)) { undoLast() }
+                case nil:
+                    break
                 }
                 drag = .zero
             }
@@ -352,14 +378,11 @@ struct PhotoManageView: View {
     private func dominant(of t: CGSize) -> Pending? {
         guard max(abs(t.width), abs(t.height)) >= feedbackStart else { return nil }
         if abs(t.width) > abs(t.height) { return .delete }   // 左右都是删除
-        return t.height > 0 ? .next : nil                     // 下滑翻页；上滑不做事
+        if t.height > 0 { return .next }                     // 下滑翻页
+        return history.isEmpty ? nil : .back                 // 上滑撤销上一步
     }
 
     private var pendingDirection: Pending? { dominant(of: drag) }
-
-    private var overlayColor: Color {
-        pendingDirection == .delete ? .red : .blue
-    }
 
     private var rotation: Double {
         max(-18, min(18, Double(drag.width) / 24))
@@ -372,6 +395,7 @@ struct PhotoManageView: View {
         finished = false
         viewedCount = 0
         deletedCount = 0
+        history.removeAll()   // deck 会整体重载，旧历史会插出重复卡片
         Task { await load() }
     }
 
@@ -406,7 +430,9 @@ struct PhotoManageView: View {
     /// 下滑：翻到下一张
     private func advance() {
         UIImpactFeedbackGenerator(style: .soft).impactOccurred()
+        guard let asset = currentAsset else { return }
         viewedCount += 1
+        history.append((asset, .viewed))
         withAnimation(.easeOut(duration: 0.18)) {
             if !deck.isEmpty { deck.removeFirst() }
         }
@@ -419,8 +445,25 @@ struct PhotoManageView: View {
         guard let asset = currentAsset else { return }
         viewedCount += 1
         marked.append(asset)
+        history.append((asset, .marked))
         if !deck.isEmpty { deck.removeFirst() }
         checkFinished()
+        drag = .zero
+    }
+
+    /// 上滑：撤销上一步——刚才翻过去或误标的那张回到最前面
+    private func undoLast() {
+        guard let (asset, op) = history.popLast() else { return }
+        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+        viewedCount = max(0, viewedCount - 1)
+        if op == .marked,
+           let idx = marked.lastIndex(where: { $0.localIdentifier == asset.localIdentifier }) {
+            marked.remove(at: idx)
+        }
+        withAnimation(.easeOut(duration: 0.2)) {
+            deck.insert(asset, at: 0)
+        }
+        finished = false
         drag = .zero
     }
 
@@ -435,6 +478,7 @@ struct PhotoManageView: View {
             UINotificationFeedbackGenerator().notificationOccurred(.success)
             deletedCount += marked.count
             marked.removeAll()
+            history.removeAll()   // 已删的照片不能再"撤销"回来
         } catch {
             // 用户在系统确认框点了「取消」：标记保留，可以再按一次
             UIImpactFeedbackGenerator(style: .rigid).impactOccurred()
