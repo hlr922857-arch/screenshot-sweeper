@@ -3,12 +3,14 @@ import Photos
 import UIKit
 
 /// 照片管理：浏览相册里的全部照片，不区分截图。
-/// 下滑翻到下一张；向左或向右滑删除当前照片。
-/// 删除直接调用 `PHAssetChangeRequest.deleteAssets`，每次由 iOS 系统弹一次确认框。
+/// 下滑翻到下一张；左/右滑「标记删除」——不打断浏览，全程零弹窗。
+/// 标记攒在待删队列里，点「删除 N 张」一次性提交，
+/// 只弹一次 iOS 系统确认框（系统硬限制：每次 deleteAssets 调用必弹一次）。
 struct PhotoManageView: View {
     @EnvironmentObject var store: SweeperStore
 
     @State private var deck: [PHAsset] = []
+    @State private var marked: [PHAsset] = []          // 待删队列
     @State private var loaded = false
     @State private var currentImage: UIImage?
     @State private var viewedCount = 0
@@ -49,8 +51,38 @@ struct PhotoManageView: View {
             progressHeader
             card
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .safeAreaInset(edge: .bottom, spacing: 0) { legend }
+                .safeAreaInset(edge: .bottom, spacing: 0) {
+                    VStack(spacing: 10) {
+                        if !marked.isEmpty { flushBar }
+                        legend
+                    }
+                    .padding(.bottom, 82)   // 给悬浮玻璃 Tab 栏留位
+                }
         }
+    }
+
+    /// 待删队列非空时出现：一键提交，N 张只弹一次系统确认框
+    private var flushBar: some View {
+        Button {
+            Task { await flush() }
+        } label: {
+            HStack(spacing: 8) {
+                if busy {
+                    ProgressView().tint(.white)
+                    Text("删除中…")
+                } else {
+                    Image(systemName: "trash.fill")
+                    Text("删除 \(marked.count) 张")
+                }
+            }
+            .font(.headline)
+            .frame(maxWidth: .infinity)
+            .frame(height: 48)
+            .foregroundStyle(.white)
+            .background(RoundedRectangle(cornerRadius: 14).fill(Color.red))
+        }
+        .disabled(busy)
+        .padding(.horizontal, 20)
     }
 
     private var progressHeader: some View {
@@ -60,7 +92,17 @@ struct PhotoManageView: View {
                 .foregroundStyle(.secondary)
                 .monospacedDigit()
             Spacer()
-            if deletedCount > 0 {
+            if !marked.isEmpty {
+                // 撤销 = 从待删队列里移掉最后一张（它根本不会被删，无需确认）
+                Button {
+                    _ = marked.popLast()
+                } label: {
+                    Label("已标 \(marked.count) 张 · 撤销", systemImage: "arrow.uturn.backward")
+                        .font(.footnote.weight(.medium))
+                        .foregroundStyle(.red)
+                }
+                .buttonStyle(.plain)
+            } else if deletedCount > 0 {
                 Label("\(deletedCount)", systemImage: "trash.fill")
                     .font(.footnote.weight(.medium))
                     .foregroundStyle(.red)
@@ -92,7 +134,7 @@ struct PhotoManageView: View {
 
                 overlay
 
-                // 右上角直接删除：点一下就弹系统确认框，不用进任何模式
+                // 右上角标记删除：不打断浏览，同样进待删队列
                 VStack {
                     HStack {
                         Spacer()
@@ -115,7 +157,7 @@ struct PhotoManageView: View {
 
     private var deleteButton: some View {
         Button {
-            Task { await deleteCurrent() }
+            withAnimation(.easeOut(duration: 0.18)) { markCurrent() }
         } label: {
             Image(systemName: "trash.fill")
                 .font(.system(size: 14, weight: .semibold))
@@ -126,7 +168,7 @@ struct PhotoManageView: View {
                 .shadow(color: .black.opacity(0.15), radius: 4, y: 2)
         }
         .disabled(busy || currentAsset == nil)
-        .accessibilityLabel("删除这张照片")
+        .accessibilityLabel("标记删除这张照片")
     }
 
     /// 拖动中的中央提示
@@ -136,7 +178,7 @@ struct PhotoManageView: View {
             case .delete:
                 Image(systemName: "trash.fill")
                     .font(.system(size: 34, weight: .bold))
-                Text("松手删除")
+                Text("松手标记删除")
                     .font(.headline)
             case .next:
                 Image(systemName: "arrow.down")
@@ -163,13 +205,12 @@ struct PhotoManageView: View {
     private var legend: some View {
         HStack(spacing: 10) {
             legendItem("arrow.down", "下一张", .blue)
-            legendItem("arrow.left", "删除", .red)
-            legendItem("arrow.right", "删除", .red)
+            legendItem("arrow.left", "标记删除", .red)
+            legendItem("arrow.right", "标记删除", .red)
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 10)
         .background(.ultraThinMaterial)
-        .padding(.bottom, 82)   // 给悬浮玻璃 Tab 栏留位
     }
 
     private func legendItem(_ symbol: String, _ title: String, _ color: Color) -> some View {
@@ -219,11 +260,34 @@ struct PhotoManageView: View {
 
             HStack(spacing: 24) {
                 statPill("浏览", viewedCount, .blue)
-                statPill("删除", deletedCount, .red)
+                statPill("已删", deletedCount, .red)
+                statPill("待删", marked.count, .orange)
             }
             .padding(.top, 20)
 
-            if deletedCount > 0 {
+            if !marked.isEmpty {
+                Text("还有 \(marked.count) 张已标记，确认后一次删掉（只弹一次确认框）。")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .padding(.top, 12)
+
+                Button {
+                    Task { await flush() }
+                } label: {
+                    HStack(spacing: 8) {
+                        Image(systemName: "trash.fill")
+                        Text("删除 \(marked.count) 张")
+                    }
+                    .font(.headline)
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 48)
+                    .foregroundStyle(.white)
+                    .background(RoundedRectangle(cornerRadius: 14).fill(Color.red))
+                }
+                .disabled(busy)
+                .padding(.horizontal, 40)
+                .padding(.top, 12)
+            } else if deletedCount > 0 {
                 Text("删除的照片可在相册「最近删除」里恢复，保留 30 天。")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
@@ -271,7 +335,7 @@ struct PhotoManageView: View {
                     return
                 }
                 if direction == .delete {
-                    Task { await deleteCurrent() }
+                    withAnimation(.easeOut(duration: 0.18)) { markCurrent() }
                 } else {
                     advance()
                 }
@@ -325,6 +389,13 @@ struct PhotoManageView: View {
         deck = assets
         loaded = true
         finished = assets.isEmpty
+        // 调试/截图用：-marks 预标记 3 张，直接看到待删队列与按钮
+        if ProcessInfo.processInfo.arguments.contains("-marks") {
+            for _ in 0..<3 where !deck.isEmpty {
+                marked.append(deck.removeFirst())
+            }
+            finished = deck.isEmpty
+        }
     }
 
     private func loadCurrentImage() async {
@@ -339,32 +410,40 @@ struct PhotoManageView: View {
         withAnimation(.easeOut(duration: 0.18)) {
             if !deck.isEmpty { deck.removeFirst() }
         }
-        if deck.isEmpty {
-            withAnimation(.easeInOut(duration: 0.2)) { finished = true }
-        }
+        checkFinished()
     }
 
-    /// 左/右滑：删除当前照片。系统确认框点「取消」时静默弹回。
-    private func deleteCurrent() async {
-        guard let asset = currentAsset, !busy else { return }
+    /// 左/右滑或点删除按钮：进待删队列，全程无弹窗
+    private func markCurrent() {
+        UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+        guard let asset = currentAsset else { return }
+        viewedCount += 1
+        marked.append(asset)
+        if !deck.isEmpty { deck.removeFirst() }
+        checkFinished()
+        drag = .zero
+    }
+
+    /// 一次性提交待删队列：N 张只弹一次系统确认框
+    private func flush() async {
+        guard !marked.isEmpty, !busy else { return }
         busy = true
         defer { busy = false }
 
         do {
-            try await PhotoLibrary.delete([asset])
+            try await PhotoLibrary.delete(marked)
             UINotificationFeedbackGenerator().notificationOccurred(.success)
-            viewedCount += 1
-            deletedCount += 1
-            withAnimation(.easeOut(duration: 0.18)) {
-                if !deck.isEmpty { deck.removeFirst() }
-            }
-            if deck.isEmpty {
-                withAnimation(.easeInOut(duration: 0.2)) { finished = true }
-            }
+            deletedCount += marked.count
+            marked.removeAll()
         } catch {
-            // 用户在系统确认框点了「取消」：什么都不发生，照片留在原地
+            // 用户在系统确认框点了「取消」：标记保留，可以再按一次
             UIImpactFeedbackGenerator(style: .rigid).impactOccurred()
         }
-        drag = .zero
+    }
+
+    private func checkFinished() {
+        if deck.isEmpty {
+            withAnimation(.easeInOut(duration: 0.2)) { finished = true }
+        }
     }
 }
