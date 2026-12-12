@@ -98,6 +98,8 @@ else
 </plist>
 EOF
   cp "$PROFILE" "$APP/embedded.mobileprovision"
+  # 先签嵌套的 dylib（未签名的 debug dylib 会导致 dyld 拒绝加载、一打开就闪退），再签主程序
+  find "$APP" -name "*.dylib" -exec codesign --force --sign "Apple Development: jp_rtt@yeah.net" --timestamp=none {} \;
   codesign --force --sign "Apple Development: jp_rtt@yeah.net" \
     --entitlements /tmp/ss.entitlements --timestamp=none "$APP"
 fi
