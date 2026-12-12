@@ -20,7 +20,6 @@ struct SettingsView: View {
                 categorySection
                 privacySection
                 testSection
-                aboutSection
             }
             .navigationTitle("设置")
             .navigationBarTitleDisplayMode(.inline)
@@ -140,13 +139,13 @@ struct SettingsView: View {
     private var privacySection: some View {
         Section {
             LabeledContent("网络访问", value: "未使用")
-            LabeledContent("照片读取", value: "仅截图")
+            LabeledContent("照片读取", value: "本机读取，不上传")
             LabeledContent("识别位置", value: "本机")
             LabeledContent("相册权限", value: authText)
         } header: {
             Text("隐私")
         } footer: {
-            Text("截图里的聊天、验证码、余额都不会离开这台手机。")
+            Text("识别流程全部在本机完成，App 不发起任何网络请求。照片和截图里的内容都不会离开这台手机。")
         }
     }
 
@@ -156,15 +155,6 @@ struct SettingsView: View {
                 store.loadDemo()
                 dismiss()
             }
-        }
-    }
-
-    private var aboutSection: some View {
-        Section {
-            LabeledContent("版本", value: "0.2")
-            LabeledContent("形态", value: "可编译工程 / 开发中")
-        } footer: {
-            Text("0.2 改成了按内容类目浏览：网格多选批量处理 + 四向滑卡逐张处理 + 待删池统一确认。")
         }
     }
 

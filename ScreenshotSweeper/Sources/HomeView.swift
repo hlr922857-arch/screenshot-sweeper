@@ -13,6 +13,7 @@ struct HomeView: View {
         case category(ShotCategory)
         case swipe(ShotCategory)
         case pending
+        case photoManage
     }
 
     var body: some View {
@@ -23,8 +24,8 @@ struct HomeView: View {
                     if store.auth == .denied || store.auth == .restricted { authBanner }
                     heroCard
                     if !store.pendingDeletion.isEmpty { pendingBanner }
+                    photoManageCard
                     categoryList
-                    explainerCard
                     privacyNote
                 }
                 .padding(.horizontal, 16)
@@ -48,6 +49,8 @@ struct HomeView: View {
                     SwipeView(category: category)
                 case .pending:
                     DeletePoolView()
+                case .photoManage:
+                    PhotoManageView()
                 }
             }
             .safeAreaInset(edge: .bottom) { bottomBar }
@@ -179,19 +182,34 @@ struct HomeView: View {
         .padding(.vertical, 12)
     }
 
-    private var explainerCard: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text("怎么用")
-                .font(.subheadline.weight(.semibold))
-            Text("选一个类目进去：网格里可以多选批量标记，也可以逐张滑动——默认向下是保留、向左是删除，方向可以在设置里改。标记完到待删池确认一次，系统只弹一次确认框。")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
+    /// 照片管理：第二个功能的入口，独立页面，不扫截图
+    private var photoManageCard: some View {
+        NavigationLink(value: Route.photoManage) {
+            HStack(spacing: 12) {
+                Image(systemName: "photo.on.rectangle.angled")
+                    .font(.system(size: 16, weight: .semibold))
+                    .foregroundStyle(.blue)
+                    .frame(width: 36, height: 36)
+                    .background(RoundedRectangle(cornerRadius: 10).fill(Color.blue.opacity(0.12)))
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("照片管理")
+                        .font(.body)
+                        .foregroundStyle(.primary)
+                    Text("逐张浏览全部照片 · 下滑翻页 · 左右滑删除")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                }
+                Spacer()
+                Image(systemName: "chevron.right")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.tertiary)
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 12)
+            .background(RoundedRectangle(cornerRadius: 16).fill(Color(.secondarySystemGroupedBackground)))
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(16)
-        .background(RoundedRectangle(cornerRadius: 16).fill(Color(.secondarySystemGroupedBackground)))
-        .padding(.top, 2)
+        .buttonStyle(.plain)
     }
 
     private var privacyNote: some View {
@@ -218,7 +236,7 @@ struct HomeView: View {
         VStack(alignment: .leading, spacing: 8) {
             Text("需要相册访问权限")
                 .font(.subheadline.weight(.semibold))
-            Text("只读取截图，不会浏览其他照片。")
+            Text("照片与截图都只在本机读取，不会上传。")
                 .font(.caption)
                 .foregroundStyle(.secondary)
             Button("去设置授权") {
@@ -257,11 +275,6 @@ struct HomeView: View {
                 )
             }
             .disabled(store.isScanning)
-
-            Text("删除前会由系统弹窗确认一次，这是 iOS 的硬限制。")
-                .font(.caption2)
-                .foregroundStyle(.tertiary)
-                .padding(.top, 8)
         }
         .padding(.horizontal, 16)
         .padding(.top, 10)
@@ -298,6 +311,10 @@ struct HomeView: View {
                 store.addToPending(Set(store.items.filter { $0.bucket == .delete }.prefix(4).map(\.id)))
             }
             if path.isEmpty { path.append(Route.pending) }
+            return
+        }
+        if args.contains("-photos"), path.isEmpty {
+            path.append(Route.photoManage)
             return
         }
         if args.contains("-review") {

@@ -32,6 +32,23 @@ enum PhotoLibrary {
         return out
     }
 
+    /// 全部照片（照片管理页用）：不筛截图，按拍摄时间倒序。
+    static func fetchAllPhotos() -> [PHAsset] {
+        let options = PHFetchOptions()
+        options.sortDescriptors = [NSSortDescriptor(key: "creationDate", ascending: false)]
+        options.predicate = NSPredicate(format: "mediaType == %d", PHAssetMediaType.image.rawValue)
+        let result = PHAsset.fetchAssets(with: .image, options: options)
+        var out: [PHAsset] = []
+        out.reserveCapacity(result.count)
+        result.enumerateObjects { asset, _, _ in out.append(asset) }
+        return out
+    }
+
+    /// 照片管理页只需要能读；limited（部分照片）也允许
+    static func isReadable(_ status: PHAuthorizationStatus) -> Bool {
+        status == .authorized || status == .limited
+    }
+
     /// 真机截图自带 `.photoScreenshot` 标记，但**从电脑导入、经微信/QQ 转过一手、
     /// 从 iCloud 同步或备份恢复的截图没有这个标记**（系统只认"在这台设备上按出来的"）。
     static func isSystemFlagged(_ asset: PHAsset) -> Bool {

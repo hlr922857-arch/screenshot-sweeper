@@ -1,0 +1,336 @@
+import SwiftUI
+import Photos
+import UIKit
+
+/// 照片管理：浏览相册里的全部照片，不区分截图。
+/// 下滑翻到下一张；向左或向右滑删除当前照片。
+/// 删除直接调用 `PHAssetChangeRequest.deleteAssets`，每次由 iOS 系统弹一次确认框。
+struct PhotoManageView: View {
+    @EnvironmentObject var store: SweeperStore
+    @Environment(\.dismiss) private var dismiss
+
+    @State private var deck: [PHAsset] = []
+    @State private var loaded = false
+    @State private var currentImage: UIImage?
+    @State private var viewedCount = 0
+    @State private var deletedCount = 0
+    @State private var busy = false
+    @State private var drag: CGSize = .zero
+    @State private var finished = false
+    @State private var loadFailed = false
+
+    /// 触发判定的位移阈值
+    private let threshold: CGFloat = 110
+    /// 开始显示方向反馈的起判距离
+    private let feedbackStart: CGFloat = 18
+
+    var body: some View {
+        Group {
+            if !loaded {
+                loadingState
+            } else if deck.isEmpty && !finished {
+                emptyState
+            } else if finished {
+                endState
+            } else {
+                cardArea
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Color(.systemGroupedBackground))
+        .navigationTitle("照片管理")
+        .navigationBarTitleDisplayMode(.inline)
+        .task { await load() }
+        .interactiveDismissDisabled(busy)
+    }
+
+    // MARK: - 卡片区
+
+    private var cardArea: some View {
+        VStack(spacing: 0) {
+            progressHeader
+            card
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .safeAreaInset(edge: .bottom, spacing: 0) { legend }
+        }
+    }
+
+    private var progressHeader: some View {
+        HStack {
+            Text("剩 \(deck.count) 张")
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+                .monospacedDigit()
+            Spacer()
+            if deletedCount > 0 {
+                Label("\(deletedCount)", systemImage: "trash.fill")
+                    .font(.footnote.weight(.medium))
+                    .foregroundStyle(.red)
+                    .labelStyle(.titleAndIcon)
+            }
+        }
+        .padding(.horizontal, 20)
+        .padding(.top, 8)
+        .padding(.bottom, 4)
+    }
+
+    private var card: some View {
+        GeometryReader { geo in
+            ZStack {
+                RoundedRectangle(cornerRadius: 20)
+                    .fill(Color(.secondarySystemGroupedBackground))
+                    .shadow(color: .black.opacity(0.12), radius: 18, y: 8)
+
+                if let image = currentImage {
+                    // fit：整张看清，不裁掉关键内容
+                    Image(uiImage: image)
+                        .resizable()
+                        .scaledToFit()
+                        .clipShape(RoundedRectangle(cornerRadius: 20))
+                        .padding(10)
+                } else {
+                    ProgressView()
+                }
+
+                overlay
+            }
+            .offset(drag)
+            .rotationEffect(.degrees(rotation))
+            .gesture(gesture)
+            .frame(width: geo.size.width, height: geo.size.height)
+            .padding(.horizontal, 16)
+        }
+        .padding(.vertical, 8)
+        .task(id: currentAsset?.localIdentifier) { await loadCurrentImage() }
+    }
+
+    /// 拖动中的中央提示
+    private var overlay: some View {
+        VStack(spacing: 8) {
+            switch pendingDirection {
+            case .delete:
+                Image(systemName: "trash.fill")
+                    .font(.system(size: 34, weight: .bold))
+                Text("松手删除")
+                    .font(.headline)
+            case .next:
+                Image(systemName: "arrow.down")
+                    .font(.system(size: 34, weight: .bold))
+                Text("下一张")
+                    .font(.headline)
+            case nil:
+                EmptyView()
+            }
+        }
+        .foregroundStyle(overlayColor)
+        .padding(.horizontal, 24)
+        .padding(.vertical, 18)
+        .background(
+            RoundedRectangle(cornerRadius: 18)
+                .fill(.ultraThinMaterial)
+                .overlay(RoundedRectangle(cornerRadius: 18).fill(overlayColor.opacity(0.12)))
+        )
+        .opacity(pendingDirection == nil ? 0 : 1)
+        .allowsHitTesting(false)
+    }
+
+    /// 底部方向图例（极简）
+    private var legend: some View {
+        HStack(spacing: 10) {
+            legendItem("arrow.down", "下一张", .blue)
+            legendItem("arrow.left", "删除", .red)
+            legendItem("arrow.right", "删除", .red)
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 10)
+        .background(.ultraThinMaterial)
+    }
+
+    private func legendItem(_ symbol: String, _ title: String, _ color: Color) -> some View {
+        HStack(spacing: 5) {
+            Image(systemName: symbol)
+                .font(.system(size: 11, weight: .bold))
+            Text(title)
+                .font(.system(size: 11, weight: .medium))
+        }
+        .foregroundStyle(color)
+        .padding(.horizontal, 10)
+        .padding(.vertical, 5)
+        .background(Capsule().fill(color.opacity(0.1)))
+    }
+
+    // MARK: - 状态页
+
+    private var loadingState: some View {
+        VStack(spacing: 12) {
+            ProgressView()
+            Text(loadFailed ? "读取照片失败" : "正在读取照片…")
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+        }
+    }
+
+    private var emptyState: some View {
+        VStack(spacing: 12) {
+            Image(systemName: "photo.on.rectangle.angled")
+                .font(.system(size: 44))
+                .foregroundStyle(.tertiary)
+            Text("相册里没有照片")
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+        }
+    }
+
+    private var endState: some View {
+        VStack(spacing: 0) {
+            Spacer()
+            Image(systemName: "checkmark.circle.fill")
+                .font(.system(size: 60))
+                .foregroundStyle(.green.opacity(0.9))
+            Text("照片看完了")
+                .font(.title2.weight(.semibold))
+                .padding(.top, 18)
+
+            HStack(spacing: 24) {
+                statPill("浏览", viewedCount, .blue)
+                statPill("删除", deletedCount, .red)
+            }
+            .padding(.top, 20)
+
+            if deletedCount > 0 {
+                Text("删除的照片可在相册「最近删除」里恢复，保留 30 天。")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .padding(.top, 16)
+            }
+            Spacer()
+        }
+        .safeAreaInset(edge: .bottom) {
+            Button("返回") { dismiss() }
+                .font(.headline)
+                .frame(maxWidth: .infinity)
+                .frame(height: 50)
+                .background(RoundedRectangle(cornerRadius: 14).fill(Color(.secondarySystemGroupedBackground)))
+                .padding(.horizontal, 20)
+                .padding(.bottom, 10)
+        }
+    }
+
+    private func statPill(_ title: String, _ value: Int, _ color: Color) -> some View {
+        VStack(spacing: 4) {
+            Text("\(value)")
+                .font(.title3.weight(.semibold))
+                .foregroundStyle(color)
+                .monospacedDigit()
+            Text(title)
+                .font(.caption2)
+                .foregroundStyle(.secondary)
+        }
+        .frame(minWidth: 60)
+    }
+
+    // MARK: - 手势与执行
+
+    private enum Pending { case delete, next }
+
+    private var gesture: some Gesture {
+        DragGesture(minimumDistance: 6)
+            .onChanged { drag = $0.translation }
+            .onEnded { value in
+                let t = value.translation
+                let distance = max(abs(t.width), abs(t.height))
+                let direction = dominant(of: t)
+                guard distance >= threshold, direction != nil, !busy else {
+                    snapBack()
+                    return
+                }
+                if direction == .delete {
+                    Task { await deleteCurrent() }
+                } else {
+                    advance()
+                }
+                drag = .zero
+            }
+    }
+
+    private func snapBack() {
+        withAnimation(.spring(response: 0.32, dampingFraction: 0.72)) {
+            drag = .zero
+        }
+    }
+
+    private func dominant(of t: CGSize) -> Pending? {
+        guard max(abs(t.width), abs(t.height)) >= feedbackStart else { return nil }
+        if abs(t.width) > abs(t.height) { return .delete }   // 左右都是删除
+        return t.height > 0 ? .next : nil                     // 下滑翻页；上滑不做事
+    }
+
+    private var pendingDirection: Pending? { dominant(of: drag) }
+
+    private var overlayColor: Color {
+        pendingDirection == .delete ? .red : .blue
+    }
+
+    private var rotation: Double {
+        max(-18, min(18, Double(drag.width) / 24))
+    }
+
+    // MARK: - 数据
+
+    private var currentAsset: PHAsset? {
+        deck.first
+    }
+
+    private func load() async {
+        guard PhotoLibrary.isReadable(store.auth) else {
+            loadFailed = true
+            loaded = true
+            return
+        }
+        let assets = await Task.detached { PhotoLibrary.fetchAllPhotos() }.value
+        deck = assets
+        loaded = true
+        finished = assets.isEmpty
+    }
+
+    private func loadCurrentImage() async {
+        guard let asset = currentAsset else { currentImage = nil; return }
+        currentImage = await PhotoLibrary.thumbnail(for: asset, maxPixel: 1400)
+    }
+
+    /// 下滑：翻到下一张
+    private func advance() {
+        UIImpactFeedbackGenerator(style: .soft).impactOccurred()
+        viewedCount += 1
+        withAnimation(.easeOut(duration: 0.18)) {
+            if !deck.isEmpty { deck.removeFirst() }
+        }
+        if deck.isEmpty {
+            withAnimation(.easeInOut(duration: 0.2)) { finished = true }
+        }
+    }
+
+    /// 左/右滑：删除当前照片。系统确认框点「取消」时静默弹回。
+    private func deleteCurrent() async {
+        guard let asset = currentAsset, !busy else { return }
+        busy = true
+        defer { busy = false }
+
+        do {
+            try await PhotoLibrary.delete([asset])
+            UINotificationFeedbackGenerator().notificationOccurred(.success)
+            viewedCount += 1
+            deletedCount += 1
+            withAnimation(.easeOut(duration: 0.18)) {
+                if !deck.isEmpty { deck.removeFirst() }
+            }
+            if deck.isEmpty {
+                withAnimation(.easeInOut(duration: 0.2)) { finished = true }
+            }
+        } catch {
+            // 用户在系统确认框点了「取消」：什么都不发生，照片留在原地
+            UIImpactFeedbackGenerator(style: .rigid).impactOccurred()
+        }
+        drag = .zero
+    }
+}

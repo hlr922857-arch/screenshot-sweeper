@@ -127,7 +127,7 @@ struct DeletePoolView: View {
             }
             .disabled(working)
 
-            Text("系统会弹一次确认框；删除后可到相册「最近删除」恢复，保留 30 天。")
+            Text("删除后可在相册「最近删除」恢复，保留 30 天。")
                 .font(.caption2)
                 .foregroundStyle(.tertiary)
                 .multilineTextAlignment(.center)
