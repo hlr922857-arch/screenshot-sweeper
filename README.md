@@ -61,15 +61,25 @@ open ScreenshotSweeper.xcodeproj       # 选任意 iPhone，⌘R
 
 ---
 
+## 怎么认定一张图是截图
+
+真机截图自带 `.photoScreenshot` 标记，但**导入的、经微信转过一手的一律没有**。所以分两道闸：
+
+1. **尺寸初筛**（`PhotoLibrary.looksLikeScreenshotSize`）：短边 600–1500，长宽比 1.5–5.0。旧版用"iPhone 屏幕宽度白名单"，1280/810 这种微信压缩后的宽度全被漏掉，已废弃。
+2. **文字量反证**（`PhotoLibrary.isPhotoLike`）：第一道闸必然放进"竖着裁过的照片"（1080×1919 随手拍的长宽比也是 1.78）。截图里一定有字，照片通常一个字都认不出来 —— OCR 少于 8 字就判为照片剔除。
+
+这条线是拿 22 张真实素材的量出来的：19 张截图最少的一张 47 个字（王者荣耀局内聊天、和平精英排名条这种字少的也算），3 张照片全是 0 个字，中间没有灰区。
+
 ## 类目怎么分的
 
 内置 13 类：收据/支付、验证码/取件码、二维码、游戏截图、聊天记录、社交/帖子、购物/物流、地图/行程、视频/影视、文章/网页、文档/表格、系统界面、其他。
 
-判断是两级的（`Sources/CategoryEngine.swift`）：
+判断是四级的（`Sources/CategoryEngine.swift`）：
 
 1. **强特征词**：出现「验证码」「段位」「换乘」「已发货」这种词就直接定类，顺序即优先级
 2. **计分**：没有强特征时，哪一类的普通词命中 ≥2 个算哪一类
-3. **兜底**：长图 + 文字 ≥40 字 → 文章；都不是 → 其他截图
+3. **横屏判定**：宽高比 ≥1.6 的截图只可能是游戏 / 视频 / 横屏网页。视频在前一步已判掉，剩下的只要有 2 个游戏词（队友、闪现、信号区、存活…）就是游戏截图
+4. **兜底**：**竖屏**长文 → 文章；横屏长文 → 其他（横屏没有"长文"，字多通常是对局结算面板）
 
 **宁可归到"其他"，也不硬塞**。归错类会让用户按类目批量清理时删掉不该删的东西，所以「会议纪要」这类没有类别特征的截图就留在"其他"里。
 
@@ -109,7 +119,7 @@ xcodebuild test -project ScreenshotSweeper.xcodeproj -scheme ScreenshotSweeper \
   -destination 'platform=iOS Simulator,name=iPhone 18 Pro' CODE_SIGNING_ALLOWED=NO
 ```
 
-46 个用例：类目识别 17、删除建议 12、滑动方向映射 7、dHash 与真实图片 10。规则层 0.1 秒内跑完，真实图片与真实相册用例各需十几秒（要解码 PNG、要读模拟器相册）。
+50 个用例：类目识别 17、删除建议 12、滑动方向映射 7、截图识别启发式 3、dHash 与真实图片 11。规则层 0.1 秒内跑完，真实图片与真实相册用例各需十几秒（要解码 PNG、要读模拟器相册）。
 
 `Tests/RealImageTests.swift` 拿 `testshots/` 里的 12 张仿真截图 + 2 张相机照片跑完整识别链路，断言两类反例：截图要认出类目，相机照片不许被判成截图。`Tests/LiveLibraryTests.swift` 直接读模拟器相册，跑通"授权 → 取截图 → 分类 → 删除建议"全流程。
 
@@ -117,6 +127,18 @@ xcodebuild test -project ScreenshotSweeper.xcodeproj -scheme ScreenshotSweeper \
 
 - **长截图阈值** 曾经写成 0.62，而 iPhone 竖屏截图宽高比约 0.46 —— 等于所有截图都被判"长截图保留"，规则完全失效。现在是 0.38。
 - **一篇文章曾被判成"社交/帖子"**，因为正文里出现"收藏"二字命中了强特征。现在平台泛词下移到计分表，并且长图文章在计分前就先判掉。
+
+### 真实素材实测（2026-12-12）
+
+拿 22 张从微信里存下来的真实图跑（王者荣耀局内聊天/结算、和平精英排名、挂号详情、群聊、天气日历、抖音、豆包、随手拍…）：
+
+| 指标 | 结果 |
+|---|---|
+| 截图识别 | 19 / 19，3 张照片零误判 |
+| 类目 | 游戏 5、其他 5、文章 4、收据 3、聊天 1、地图 1 |
+| 扫描耗时 | 19 张含 OCR，约 8 秒 |
+
+这一轮改出三件事：屏幕宽度白名单换成宽范围 + OCR 反证（原来 1280 宽的微信截图一张都认不出来）；补上王者/和平精英的真实词表；横屏长文不再当文章。另外修了两个只有真实数据才会暴露的排版 bug —— 横屏缩略图把自适应网格撑变形、滑卡卡片上下留大片空白。
 
 ---
 
@@ -134,7 +156,9 @@ xcodebuild test -project ScreenshotSweeper.xcodeproj -scheme ScreenshotSweeper \
 
 ## 已知短板（欢迎 PR）
 
-- [ ] OCR 只跑前 60 张，超出部分只靠去重兜底（`Scanner.swift` 里硬编码）
+- [ ] OCR 只跑前 60 张（`Scanner.ocrCoverage`），超出部分只有尺寸初筛、没有文字量反证
+- [ ] 竖着裁过的照片如果碰巧有 8 个字以上（菜单牌、广告牌），仍会被当成截图
+- [ ] 抖音/豆包这类内容流、"天气日历"长截图目前归到「文章 / 网页」；群聊截图 OCR 糊掉时也会落到文章
 - [ ] 重复检测 O(n²) 两两比较，几千张会卡，应换 BK-tree 或按时间分桶
 - [ ] 类目关键词表是中文场景堆出来的，换语言基本要重写
 - [ ] 无撤销，依赖系统「最近删除」30 天
@@ -181,12 +205,15 @@ ScreenshotSweeper/
     DecisionTests.swift
     SwipeConfigTests.swift
     HashTests.swift          dHash 距离与阈值
+    ScreenshotHeuristicTests.swift  尺寸初筛 + 文字量反证
     RealImageTests.swift     真实 PNG 跑全链路
     LiveLibraryTests.swift   读模拟器相册跑一次扫描
-  testshots/                 12 张仿真截图 + 2 张相机反例
-  import/                    同批图带 EXIF 日期，用于验证"已失效"
+  testshots/                 12 张仿真截图 + 2 张相机照片 + 2 张屏幕比例照片
+  import/                    同批图带 EXIF 日期，用于验证"已失效"（脚本生成，不入库）
   screenshots/               README 里的界面图
 scripts/upload-testflight.sh  归档并上传 App Store Connect
+scripts/probe-ocr.swift       一次性评估：打印每张图的尺寸与 OCR 字数
+scripts/make-import.sh        生成带日期的 import/ 素材
 scripts/package-ipa.sh        打未签名 ipa
 ```
 

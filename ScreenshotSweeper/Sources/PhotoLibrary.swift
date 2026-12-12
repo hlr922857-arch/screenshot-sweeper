@@ -32,27 +32,39 @@ enum PhotoLibrary {
         return out
     }
 
-    /// 真机上的截图自带 `.photoScreenshot` 标记，但**从电脑导入、从 iCloud 同步下来、
-    /// 从备份恢复的截图没有这个标记**（系统只认"在这台设备上按出来的"）。
-    /// 这类图片只能靠尺寸判断：真截图的短边一定等于某块 iPhone 屏幕的原生宽度，
-    /// 且长宽比落在手机屏幕的范围内（16:9 的 1.78 到拼接长图的 4+）。
-    /// 相机照片的常见比例是 3:2 / 4:3，不会被认成截图。
-    static func looksLikeScreenshot(_ asset: PHAsset) -> Bool {
-        guard asset.mediaType == .image else { return false }
-        let w = CGFloat(asset.pixelWidth), h = CGFloat(asset.pixelHeight)
-        guard w > 0, h > 0 else { return false }
-        let shortEdge = min(w, h)
-        let widths = iphoneScreenWidths.union([UIScreen.main.nativeBounds.width])
-        guard widths.contains(shortEdge) else { return false }
-        let ratio = max(w, h) / shortEdge
-        return ratio >= 1.6 && ratio <= 5.0
+    /// 真机截图自带 `.photoScreenshot` 标记，但**从电脑导入、经微信/QQ 转过一手、
+    /// 从 iCloud 同步或备份恢复的截图没有这个标记**（系统只认"在这台设备上按出来的"）。
+    static func isSystemFlagged(_ asset: PHAsset) -> Bool {
+        asset.mediaSubtypes.contains(.photoScreenshot)
     }
 
-    /// 历代 iPhone 的原生像素宽度（竖屏时的宽度）。刻意不含 iPad 宽度：
-    /// 系统自带的示例照片里就有 1668×2500（3:2），加进来会误判。
-    private static let iphoneScreenWidths: Set<CGFloat> = [
-        640, 750, 828, 1080, 1125, 1170, 1179, 1206, 1242, 1284, 1290
-    ]
+    /// 没有系统标记时的**尺寸初筛**：手机屏幕的短边在 600–1500 之间，
+    /// 长宽比 1.5（4:3 之外）到 5.0（拼接长图）。比旧版的"屏幕宽度白名单"宽，
+    /// 因为微信转发的截图会被压到 1280 宽、安卓机是 1080/810，白名单永远列不全。
+    ///
+    /// 尺寸初筛一定会放进"竖着裁过的照片"（1080×1919 的随手拍就是 1.78，和屏幕一样）。
+    /// 这层交给 OCR 兜：截图里必然有文字，照片通常一个都认不出来，
+    /// 见 `Scanner` 里的 `isPhotoLike` 剔除。
+    static func looksLikeScreenshot(_ asset: PHAsset) -> Bool {
+        guard asset.mediaType == .image else { return false }
+        return looksLikeScreenshotSize(width: asset.pixelWidth, height: asset.pixelHeight)
+    }
+
+    /// 纯尺寸判断，抽出来是为了能单测（PHAsset 在单测里造不出来）
+    static func looksLikeScreenshotSize(width: Int, height: Int) -> Bool {
+        guard width > 0, height > 0 else { return false }
+        let shortEdge = CGFloat(min(width, height))
+        guard shortEdge >= 600, shortEdge <= 1500 else { return false }
+        let ratio = CGFloat(max(width, height)) / shortEdge
+        return ratio >= 1.5 && ratio <= 5.0
+    }
+
+    /// 尺寸像截图、但 OCR 几乎认不出字 → 判为照片。阈值来自实测：
+    /// 22 张真实截图里最少的也有 47 个字，3 张照片全是 0。
+    static func isPhotoLike(ocrText: String) -> Bool {
+        let chars = ocrText.unicodeScalars.filter { !CharacterSet.whitespacesAndNewlines.contains($0) }.count
+        return chars < 8
+    }
 
     static func thumbnail(for asset: PHAsset, maxPixel: CGFloat) async -> UIImage? {
         await withCheckedContinuation { (cont: CheckedContinuation<UIImage?, Never>) in

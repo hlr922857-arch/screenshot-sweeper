@@ -92,18 +92,23 @@ struct CategoryView: View {
             toggle(item)
         } label: {
             ZStack(alignment: .topLeading) {
+                // 图片放 overlay、不参与布局：横屏游戏截图（2772×1280）会把
+                // 自适应列撑宽，整行跟着变形。Color.clear 只提供尺寸，overlay 再裁。
                 Group {
                     if let image = item.image {
-                        Image(uiImage: image)
-                            .resizable()
-                            .scaledToFill()
+                        Color.clear
+                            .overlay {
+                                Image(uiImage: image)
+                                    .resizable()
+                                    .scaledToFill()
+                            }
+                            .clipped()
                     } else {
                         Rectangle().fill(Color(.tertiarySystemFill))
                     }
                 }
                 .frame(height: 148)
                 .frame(maxWidth: .infinity)
-                .clipped()
                 .clipShape(RoundedRectangle(cornerRadius: 10))
 
                 // 待删标记

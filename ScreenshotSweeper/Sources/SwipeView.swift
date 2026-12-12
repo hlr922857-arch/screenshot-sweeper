@@ -73,11 +73,14 @@ struct SwipeView: View {
         // 否则长截图会把卡片撑出屏幕，压到导航栏和按钮上。
         GeometryReader { geo in
             let top3 = Array(deck.prefix(3))
+            // 卡片高度贴着图片比例走：横屏游戏截图不再上下各留一大块空白，
+            // 长截图也不会撑出屏幕（两者都由 maxHeight 兜住）。
+            let cardH = cardHeight(for: top3.first, width: geo.size.width, maxHeight: geo.size.height)
             ZStack {
                 ForEach(Array(top3.enumerated().reversed()), id: \.element.id) { depth, item in
                     if depth > 0 {
                         card(item)
-                            .frame(height: geo.size.height - CGFloat(depth) * 8)
+                            .frame(height: cardH - CGFloat(depth) * 8)
                             .scaleEffect(1 - CGFloat(depth) * 0.045)
                             .offset(y: CGFloat(depth) * 10)
                             .opacity(0.55)
@@ -88,7 +91,7 @@ struct SwipeView: View {
 
                 if let top = top3.first {
                     card(top)
-                        .frame(height: geo.size.height)
+                        .frame(height: cardH)
                         .offset(drag)
                         .rotationEffect(.degrees(cardRotation))
                         .zIndex(20)
@@ -100,6 +103,19 @@ struct SwipeView: View {
         }
         .padding(.horizontal, 20)
         .padding(.vertical, 8)
+    }
+
+    /// 卡片 = 图片区 + 上下两条信息带（实测约 96pt）。图片区按原图宽高比算，
+    /// 超出可用高度就退回满高（长截图用 fit 显示，仍能看全）。
+    private func cardHeight(for item: ShotItem?, width: CGFloat, maxHeight: CGFloat) -> CGFloat {
+        guard let item else { return maxHeight }
+        let chrome: CGFloat = 96
+        let innerWidth = max(width - 28, 1)
+        let ratio = item.pixelSize.height > 0
+            ? item.pixelSize.width / item.pixelSize.height
+            : 0.46
+        let imageHeight = innerWidth / max(min(ratio, 5), 0.15)
+        return min(maxHeight, max(imageHeight + chrome, maxHeight * 0.45))
     }
 
     private func card(_ item: ShotItem) -> some View {

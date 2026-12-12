@@ -16,6 +16,7 @@
 		303C319F898335F459D6B133 /* Scanner.swift in Sources */ = {isa = PBXBuildFile; fileRef = 577B4A6988F36597CCD28C3D /* Scanner.swift */; };
 		415BD535CEAFE80F54EA8ACE /* Store.swift in Sources */ = {isa = PBXBuildFile; fileRef = C44388EAF5691A4E5E0F0DE2 /* Store.swift */; };
 		513C8F365B2A8BE0D557312D /* App.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1CEFDA490A6DC06EC3D57E28 /* App.swift */; };
+		54D95E2F3E4F9DBFC8FFA880 /* ScreenshotHeuristicTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EF77F52F5054F1BAE800D4B0 /* ScreenshotHeuristicTests.swift */; };
 		58F9C2F4DA6C4AAD721A4505 /* RealImageTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4B174CABA2087BA0019E0CC2 /* RealImageTests.swift */; };
 		6A9D114EE69D1105E001D2F5 /* LiveLibraryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 90D6CD517BB04B3DD8A52B4C /* LiveLibraryTests.swift */; };
 		8CAA75BCCCB1FF1C8268B182 /* SwipeConfigTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 774CA58CA2BDA711DF17FC75 /* SwipeConfigTests.swift */; };
@@ -66,6 +67,7 @@
 		CB7C73428F0236AFC7A7EF70 /* SwipeConfig.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SwipeConfig.swift; sourceTree = "<group>"; };
 		D47C4B9BC3F09D480DF8C302 /* DeletePoolView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeletePoolView.swift; sourceTree = "<group>"; };
 		E0C5A20F79134A7CABA1B4EB /* SwipeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SwipeView.swift; sourceTree = "<group>"; };
+		EF77F52F5054F1BAE800D4B0 /* ScreenshotHeuristicTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScreenshotHeuristicTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXGroup section */
@@ -95,6 +97,7 @@
 				61075FB0F1FDF0BA98142C0B /* HashTests.swift */,
 				90D6CD517BB04B3DD8A52B4C /* LiveLibraryTests.swift */,
 				4B174CABA2087BA0019E0CC2 /* RealImageTests.swift */,
+				EF77F52F5054F1BAE800D4B0 /* ScreenshotHeuristicTests.swift */,
 				774CA58CA2BDA711DF17FC75 /* SwipeConfigTests.swift */,
 			);
 			path = Tests;
@@ -247,6 +250,7 @@
 				95D27446B74AA1FB2AA95944 /* HashTests.swift in Sources */,
 				6A9D114EE69D1105E001D2F5 /* LiveLibraryTests.swift in Sources */,
 				58F9C2F4DA6C4AAD721A4505 /* RealImageTests.swift in Sources */,
+				54D95E2F3E4F9DBFC8FFA880 /* ScreenshotHeuristicTests.swift in Sources */,
 				8CAA75BCCCB1FF1C8268B182 /* SwipeConfigTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

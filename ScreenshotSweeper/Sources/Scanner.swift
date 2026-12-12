@@ -4,6 +4,10 @@ import UIKit
 
 enum Scanner {
 
+    /// OCR 只跑前 N 张：Vision 单张 ~0.3s，几百张会等到怀疑人生。
+    /// 超出这个范围的图只有尺寸初筛，没有文字量反证。
+    static let ocrCoverage = 60
+
     static let dateFormatter: DateFormatter = {
         let f = DateFormatter()
         f.locale = Locale(identifier: "zh_CN")
@@ -19,7 +23,7 @@ enum Scanner {
         progress: @escaping (Double) -> Void
     ) async -> ScanSummary {
 
-        let assets = PhotoLibrary.fetchScreenshots(includeImported: includeImported)
+        var assets = PhotoLibrary.fetchScreenshots(includeImported: includeImported)
         guard !assets.isEmpty else { return ScanSummary() }
 
         var hashes: [String: UInt64] = [:]
@@ -39,7 +43,7 @@ enum Scanner {
         }
 
         if useOCR {
-            let candidates = Array(assets.prefix(60))
+            let candidates = Array(assets.prefix(ocrCoverage))
             let ocrTotal = Double(candidates.count)
             var processed = 0
             // Vision 每次请求都是独立的，可以小批并发。串行跑 12 张要 10 秒以上，
@@ -67,6 +71,20 @@ enum Scanner {
                 index += batch
             }
         }
+
+        // 尺寸初筛会把"竖着裁过的照片"一起放进来（1080×1919 的随手拍长宽比也是 1.78）。
+        // 只在 OCR 真正跑过的范围内用文字量反证，否则会把没跑 OCR 的截图误杀。
+        var photoLike: Set<String> = []
+        if useOCR {
+            for asset in assets.prefix(ocrCoverage) where !PhotoLibrary.isSystemFlagged(asset) {
+                if PhotoLibrary.isPhotoLike(ocrText: texts[asset.localIdentifier] ?? "") {
+                    photoLike.insert(asset.localIdentifier)
+                }
+            }
+        }
+        let kept = assets.filter { !photoLike.contains($0.localIdentifier) }
+        guard !kept.isEmpty else { return ScanSummary() }
+        assets = kept
 
         // 相似度分组：assets 已按时间倒序，靠前的视为原图
         var duplicateOf: [String: String] = [:]

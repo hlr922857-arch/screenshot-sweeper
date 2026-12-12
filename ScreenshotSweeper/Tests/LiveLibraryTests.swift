@@ -27,6 +27,11 @@ final class LiveLibraryTests: XCTestCase {
             print("[LIVE] \(d.string(from: item.created)) | \(item.category.title) | \(item.bucket) · \(item.reason) · \(item.detail)")
         }
 
-        XCTAssertEqual(summary.items.count, assets.count, "每张截图都应生成一条记录")
+        XCTAssertLessThanOrEqual(summary.items.count, assets.count,
+                                 "扫描结果不能比候选集还多")
+        let dropped = assets.count - summary.items.count
+        print("[LIVE] 尺寸像截图但被 OCR 反证剔除：\(dropped) 张")
+        // 素材固定为 22 张（19 张真实截图 + 3 张照片），照片必须全部被剔除
+        XCTAssertEqual(dropped, 3, "22 张素材里有 3 张是照片，应全部被文字量反证剔除")
     }
 }
