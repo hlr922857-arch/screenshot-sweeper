@@ -6,14 +6,13 @@ import UIKit
 /// 每个类目的处置策略不同，所以先让人看清"我有哪些类型的截图"，再进类目处理。
 struct HomeView: View {
     @EnvironmentObject var store: SweeperStore
+    @Binding var tab: MainTab
     @State private var path = NavigationPath()
-    @State private var showSettings = false
 
     enum Route: Hashable {
         case category(ShotCategory)
         case swipe(ShotCategory)
         case pending
-        case photoManage
     }
 
     var body: some View {
@@ -24,23 +23,16 @@ struct HomeView: View {
                     if store.auth == .denied || store.auth == .restricted { authBanner }
                     heroCard
                     if !store.pendingDeletion.isEmpty { pendingBanner }
-                    photoManageCard
                     categoryList
+                    rescanButton
                     privacyNote
                 }
                 .padding(.horizontal, 16)
-                .padding(.bottom, 20)
             }
+            .safeAreaPadding(.bottom, 88)   // 给悬浮玻璃 Tab 栏留位
             .background(Color(.systemGroupedBackground))
             .navigationTitle("相册清理")
             .navigationBarTitleDisplayMode(.large)
-            .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button { showSettings = true } label: {
-                        Image(systemName: "gearshape")
-                    }
-                }
-            }
             .navigationDestination(for: Route.self) { route in
                 switch route {
                 case .category(let category):
@@ -49,13 +41,9 @@ struct HomeView: View {
                     SwipeView(category: category)
                 case .pending:
                     DeletePoolView()
-                case .photoManage:
-                    PhotoManageView()
                 }
             }
-            .safeAreaInset(edge: .bottom) { bottomBar }
         }
-        .sheet(isPresented: $showSettings) { SettingsView() }
         .task {
             if store.items.isEmpty { await store.scan() }
             handleLaunchArguments()
@@ -182,35 +170,7 @@ struct HomeView: View {
         .padding(.vertical, 12)
     }
 
-    /// 照片管理：第二个功能的入口，独立页面，不扫截图
-    private var photoManageCard: some View {
-        NavigationLink(value: Route.photoManage) {
-            HStack(spacing: 12) {
-                Image(systemName: "photo.on.rectangle.angled")
-                    .font(.system(size: 16, weight: .semibold))
-                    .foregroundStyle(.blue)
-                    .frame(width: 36, height: 36)
-                    .background(RoundedRectangle(cornerRadius: 10).fill(Color.blue.opacity(0.12)))
-                VStack(alignment: .leading, spacing: 3) {
-                    Text("照片管理")
-                        .font(.body)
-                        .foregroundStyle(.primary)
-                    Text("逐张浏览全部照片 · 下滑翻页 · 左右滑删除")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                }
-                Spacer()
-                Image(systemName: "chevron.right")
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(.tertiary)
-            }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 12)
-            .background(RoundedRectangle(cornerRadius: 16).fill(Color(.secondarySystemGroupedBackground)))
-        }
-        .buttonStyle(.plain)
-    }
+    /// 照片管理现在是独立 Tab，这里不再放入口卡片
 
     private var privacyNote: some View {
         Text("识别全部在本机完成，App 没有网络请求。截图里的聊天、验证码、余额不会离开这台手机。")
@@ -251,35 +211,31 @@ struct HomeView: View {
         .background(RoundedRectangle(cornerRadius: 12).fill(Color.blue.opacity(0.08)))
     }
 
-    private var bottomBar: some View {
-        VStack(spacing: 0) {
-            Button {
-                Task { await store.scan() }
-            } label: {
-                HStack(spacing: 8) {
-                    if store.isScanning {
-                        ProgressView().tint(.white)
-                        Text("扫描中 \(Int(scanProgress * 100))%")
-                    } else {
-                        Image(systemName: "arrow.triangle.2.circlepath")
-                        Text("重新扫描截图")
-                    }
+    /// 重新扫描：放进列表尾部，不再占用固定底栏
+    private var rescanButton: some View {
+        Button {
+            Task { await store.scan() }
+        } label: {
+            HStack(spacing: 8) {
+                if store.isScanning {
+                    ProgressView().tint(.white)
+                    Text("扫描中 \(Int(scanProgress * 100))%")
+                } else {
+                    Image(systemName: "arrow.triangle.2.circlepath")
+                    Text("重新扫描截图")
                 }
-                .font(.headline)
-                .frame(maxWidth: .infinity)
-                .frame(height: 52)
-                .foregroundStyle(.white)
-                .background(
-                    RoundedRectangle(cornerRadius: 14)
-                        .fill(store.isScanning ? Color.blue.opacity(0.6) : Color.blue)
-                )
             }
-            .disabled(store.isScanning)
+            .font(.headline)
+            .frame(maxWidth: .infinity)
+            .frame(height: 52)
+            .foregroundStyle(.white)
+            .background(
+                RoundedRectangle(cornerRadius: 14)
+                    .fill(store.isScanning ? Color.blue.opacity(0.6) : Color.blue)
+            )
         }
-        .padding(.horizontal, 16)
-        .padding(.top, 10)
-        .padding(.bottom, 6)
-        .background(.ultraThinMaterial)
+        .disabled(store.isScanning)
+        .padding(.top, 4)
     }
 
     // MARK: - 计算
@@ -304,17 +260,14 @@ struct HomeView: View {
     /// 截图验证用的启动参数
     private func handleLaunchArguments() {
         let args = ProcessInfo.processInfo.arguments
-        if args.contains("-settings") { showSettings = true }
+        if args.contains("-settings") { tab = .settings }
+        if args.contains("-photos") { tab = .photos }
         if args.contains("-pending") {
             if store.pendingDeletion.isEmpty {
                 // 截图 / 演示用：先把建议删除的几张放进待删池，好看清界面
                 store.addToPending(Set(store.items.filter { $0.bucket == .delete }.prefix(4).map(\.id)))
             }
             if path.isEmpty { path.append(Route.pending) }
-            return
-        }
-        if args.contains("-photos"), path.isEmpty {
-            path.append(Route.photoManage)
             return
         }
         if args.contains("-review") {

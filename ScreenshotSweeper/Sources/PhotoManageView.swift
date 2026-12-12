@@ -7,7 +7,6 @@ import UIKit
 /// 删除直接调用 `PHAssetChangeRequest.deleteAssets`，每次由 iOS 系统弹一次确认框。
 struct PhotoManageView: View {
     @EnvironmentObject var store: SweeperStore
-    @Environment(\.dismiss) private var dismiss
 
     @State private var deck: [PHAsset] = []
     @State private var loaded = false
@@ -41,7 +40,6 @@ struct PhotoManageView: View {
         .navigationTitle("照片管理")
         .navigationBarTitleDisplayMode(.inline)
         .task { await load() }
-        .interactiveDismissDisabled(busy)
     }
 
     // MARK: - 卡片区
@@ -144,6 +142,7 @@ struct PhotoManageView: View {
         .padding(.horizontal, 16)
         .padding(.vertical, 10)
         .background(.ultraThinMaterial)
+        .padding(.bottom, 82)   // 给悬浮玻璃 Tab 栏留位
     }
 
     private func legendItem(_ symbol: String, _ title: String, _ color: Color) -> some View {
@@ -206,13 +205,13 @@ struct PhotoManageView: View {
             Spacer()
         }
         .safeAreaInset(edge: .bottom) {
-            Button("返回") { dismiss() }
+            Button("再看一遍") { reset() }
                 .font(.headline)
                 .frame(maxWidth: .infinity)
                 .frame(height: 50)
                 .background(RoundedRectangle(cornerRadius: 14).fill(Color(.secondarySystemGroupedBackground)))
                 .padding(.horizontal, 20)
-                .padding(.bottom, 10)
+                .padding(.bottom, 90)
         }
     }
 
@@ -276,6 +275,14 @@ struct PhotoManageView: View {
     }
 
     // MARK: - 数据
+
+    /// 「再看一遍」：重新拉取相册从头浏览
+    private func reset() {
+        finished = false
+        viewedCount = 0
+        deletedCount = 0
+        Task { await load() }
+    }
 
     private var currentAsset: PHAsset? {
         deck.first

@@ -1,7 +1,7 @@
 import SwiftUI
 
+/// 设置：独立 Tab 页，不再是弹出的 sheet。
 struct SettingsView: View {
-    @Environment(\.dismiss) private var dismiss
     @EnvironmentObject var store: SweeperStore
     @EnvironmentObject var swipe: SwipeConfig
 
@@ -13,29 +13,23 @@ struct SettingsView: View {
     @State private var notice: String?
 
     var body: some View {
-        NavigationStack {
-            Form {
-                swipeSection
-                ruleSection
-                categorySection
-                privacySection
-                testSection
-            }
-            .navigationTitle("设置")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button("完成") { dismiss() }
-                }
-            }
-            .alert("方向已调整", isPresented: Binding(
-                get: { notice != nil },
-                set: { if !$0 { notice = nil } }
-            )) {
-                Button("知道了", role: .cancel) {}
-            } message: {
-                Text(notice ?? "")
-            }
+        Form {
+            swipeSection
+            ruleSection
+            categorySection
+            privacySection
+            testSection
+        }
+        .safeAreaPadding(.bottom, 84)   // 给悬浮玻璃 Tab 栏留位
+        .navigationTitle("设置")
+        .navigationBarTitleDisplayMode(.inline)
+        .alert("方向已调整", isPresented: Binding(
+            get: { notice != nil },
+            set: { if !$0 { notice = nil } }
+        )) {
+            Button("知道了", role: .cancel) {}
+        } message: {
+            Text(notice ?? "")
         }
     }
 
@@ -93,7 +87,6 @@ struct SettingsView: View {
             Toggle("识别从电脑导入的截图", isOn: $useImported)
             Button("重新扫描并重新分类") {
                 Task { await store.scan() }
-                dismiss()
             }
             .font(.subheadline)
         } header: {
@@ -153,7 +146,6 @@ struct SettingsView: View {
         Section("测试") {
             Button("载入演示数据") {
                 store.loadDemo()
-                dismiss()
             }
         }
     }
