@@ -54,7 +54,7 @@ struct SettingsView: View {
                 }
             }
 
-            Button("恢复默认（下保留 · 左删除 · 上跳过）") {
+            Button("恢复默认（下保留 · 右删除 · 上跳过）") {
                 swipe.reset()
             }
             .font(.subheadline)

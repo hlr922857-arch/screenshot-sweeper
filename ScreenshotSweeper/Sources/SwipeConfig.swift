@@ -3,19 +3,20 @@ import SwiftUI
 
 /// 四个滑动方向 → 动作的映射，存在 UserDefaults 里。
 ///
-/// 默认：向下 = 保留，向左 = 删除，向上 = 跳过，向右未绑定。
+/// 默认：向下 = 保留，向右 = 删除，向上 = 跳过，向左未绑定。
 /// 每个方向都可以在设置里改成任意动作，同一动作只能绑一个方向——
 /// 绑到新方向时，原方向自动解绑，并告诉调用方"我把那个方向清掉了"。
 @MainActor
 final class SwipeConfig: ObservableObject {
 
-    static let storageKey = "swipe.mapping"
+    /// v2：默认映射从「左删除」改成「右删除」，换 key 让老用户自动拿到新默认
+    static let storageKey = "swipe.mapping.v2"
 
-    /// 默认映射。向右留空，是因为三个动作刚好占满三个方向，
+    /// 默认映射。向左留空，是因为三个动作刚好占满三个方向，
     /// 第四个方向默认不做事，拖过去会弹回，避免误触。
     static let defaultMapping: [SwipeDirection: SwipeAction] = [
         .down: .keep,
-        .left: .delete,
+        .right: .delete,
         .up: .skip
     ]
 

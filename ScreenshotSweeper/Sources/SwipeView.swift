@@ -1,7 +1,7 @@
 import SwiftUI
 import UIKit
 
-/// 逐张处理：四个方向各绑一个动作，默认向下保留、向左删除、向上跳过。
+/// 逐张处理：四个方向各绑一个动作，默认向下保留、向右删除、向上跳过。
 /// 拖动时实时给出三重反馈——卡片跟手位移、中央动作标签、底部方向提示高亮；
 /// 松手过阈值才生效，没过阈值弹回。
 struct SwipeView: View {
@@ -223,7 +223,7 @@ struct SwipeView: View {
         }
         .padding(.horizontal, 16)
         .padding(.top, 10)
-        .padding(.bottom, 10)
+        .padding(.bottom, 94)   // 给悬浮玻璃 Tab 栏留位
         .background(.ultraThinMaterial)
     }
 
@@ -328,7 +328,7 @@ struct SwipeView: View {
                 }
             }
             .padding(.horizontal, 20)
-            .padding(.bottom, 10)
+            .padding(.bottom, 94)   // 给悬浮玻璃 Tab 栏留位
         }
     }
 
@@ -415,7 +415,7 @@ struct SwipeView: View {
 
     private func fallbackDirection(for action: SwipeAction) -> SwipeDirection {
         switch action {
-        case .delete: return .left
+        case .delete: return .right
         case .keep:   return .down
         case .skip:   return .up
         }
@@ -500,7 +500,7 @@ struct SwipeView: View {
 
         // 截图脚本用：摆出"正拖到一半"的画面，验证方向反馈的排版
         if ProcessInfo.processInfo.arguments.contains("-drag") {
-            drag = CGSize(width: -110, height: 6)
+            drag = CGSize(width: 110, height: 6)
         }
     }
 }

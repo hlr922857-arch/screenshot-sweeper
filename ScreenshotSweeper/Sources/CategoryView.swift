@@ -234,7 +234,7 @@ struct CategoryView: View {
         }
         .padding(.horizontal, 12)
         .padding(.top, 8)
-        .padding(.bottom, 6)
+        .padding(.bottom, 90)   // 给悬浮玻璃 Tab 栏留位
         .background(.ultraThinMaterial)
     }
 
